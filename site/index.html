@@ -17,18 +17,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bets.css">
 </head>
 <body>
 <main id="view" tabindex="-1"><p class="empty">Loading stats…</p></main>
 <div id="slip" role="status" hidden></div>
 <nav id="tabs" aria-label="Main">
   <a href="#games" data-tab="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v13H4zM4 10h16M9 3v4M15 3v4"/></svg>Games</a>
+  <a href="#best" data-tab="best"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l5-5 4 4 7-8M15 7h5v5"/></svg>Best picks</a>
   <a href="#players" data-tab="players"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>Players</a>
-  <a href="#saved" data-tab="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.5 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.8z"/></svg>Saved</a>
-  <a href="#picks" data-tab="picks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM9 12l2 2 4-4"/></svg>My picks</a>
-  <a href="#teams" data-tab="teams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.500 6v5.500c0 4.500 3 7.800 7.500 9.500 4.500-1.700 7.500-5 7.500-9.500V6z"/></svg>My teams</a>
+  <a href="#picks" data-tab="picks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM9 12l2 2 4-4"/></svg>My bets</a>
+  <a href="#saved" data-tab="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.5 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.8z"/></svg>Favorites</a>
 </nav>
 <script src="app.js"></script>
+<script src="best.js"></script>
 <script src="bets.js"></script>
 </body>
 </html>

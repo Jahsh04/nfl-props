@@ -98,16 +98,14 @@ const KEY = [["QB",1],["RB",1],["WR",2],["TE",1]], stars = store.get("saved", []
   players() {
     return `<h1>Players</h1><input id="q" type="search" placeholder="Search any player" aria-label="Search any player" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(query)}"><div id="res"></div>`;
   },
-  saved() {
-    const ids = store.get("saved", []).map(i => byId.get(i)).filter(Boolean);
-    return `<h1>Saved</h1>` + (ids.length ? `<div class="rail wrap">${ids.map(p => p.pr?.[mainStat(p)] ? photoCard(p) : "").join("")}</div>` + (ids.some(p => !p.pr?.[mainStat(p)]) ? `<h2>Not projected this week</h2><div class="card">${ids.filter(p => !p.pr?.[mainStat(p)]).map(p => row(p)).join("")}</div>` : "") : `<p class="empty">Tap the star on a player to keep them here. Their stats and lines keep updating.</p>`);
-  },
-  teams() {
-    const fav = store.get("teams", []);
-    return `<h1>My teams</h1><p class="dim">Games for these teams go first. Saved on this device only.</p><div class="teams">${Object.keys(TEAMS).map(t => `<button data-team="${t}" aria-pressed="${fav.includes(t)}">${logo(t)}${esc(tname(t))}</button>`).join("")}</div>
-    <h2>How the numbers work</h2><div class="card note"><p>Projections use each player's games this season, with recent ones counting more, and adjust for the opponent and how many points the team is expected to score. The projection is the middle outcome: about half of similar players finished above it.</p><p>The chance is based on how similar projections turned out in past games. It can't see everything a sportsbook can, such as late injury news, so a big gap from the line is often a reason to look closer, not a sure thing.</p><p>Expect receiving projections to land under the sportsbook's line more often than over it. Books mostly post lines for players about to have a bigger role, which past games don't show.</p><p class="dim">${esc(freshness())} Stats come from nflverse and lines from SportsGameOdds. Stats update each morning, and Sleeper's lines aren't available for free, so type those in yourself.</p></div>
+  saved(teamsFirst) {
+    const ids = store.get("saved", []).map(i => byId.get(i)).filter(Boolean), fav = store.get("teams", []), mine = `<h2>Players</h2>` + (ids.length ? `<div class="rail wrap">${ids.map(p => p.pr?.[mainStat(p)] ? photoCard(p) : "").join("")}</div>` + (ids.some(p => !p.pr?.[mainStat(p)]) ? `<p class="dim">Not projected this week</p><div class="card">${ids.filter(p => !p.pr?.[mainStat(p)]).map(p => row(p)).join("")}</div>` : "") : `<p class="empty">Tap the star on a player to keep them here. Their stats and lines keep updating.</p>`);
+    const teams = `<h2>Teams</h2><p class="dim">Games for these teams go first. Saved on this device only.</p><div class="teams">${Object.keys(TEAMS).map(t => `<button data-team="${t}" aria-pressed="${fav.includes(t)}">${logo(t)}${esc(tname(t))}</button>`).join("")}</div>`;
+    return `<h1>Favorites</h1>` + (teamsFirst ? teams + mine : mine + teams) + `
+    <h2>How the numbers work</h2><div class="card note"><p>Projections use each player's games this season, with recent ones counting more, and adjust for the opponent and how many points the team is expected to score. The projection is the middle outcome: about half of similar players finished above it.</p><p>The chance is based on how similar projections turned out in past games. It can't see everything a sportsbook can, such as late injury news, so a big gap from the line is often a reason to look closer, not a sure thing.</p><p>Best picks are ranked by what DraftKings and FanDuel charge, with their cut taken out. When Sleeper's line is different, the entry builder adjusts that chance with our own numbers.</p><p>Expect receiving projections to land under the sportsbook's line more often than over it. Books mostly post lines for players about to have a bigger role, which past games don't show.</p><p class="dim">${esc(freshness())} Stats come from nflverse and lines from SportsGameOdds. Stats update each morning, and Sleeper's lines aren't available for free, so type those in yourself.</p></div>
     <p class="dim">If betting stops being fun, call or text 1-800-GAMBLER. It's free and confidential.</p>`;
-  }
+  },
+  teams() { return V.saved(true); }
 };
 const plain = s => s.normalize("NFKD").toLowerCase().replace(/[^a-z -]/g, "").replace(/[ -]+/g, " ").trim();
 function nameHit(name, q) {                          // any word of the name, with or without spaces, dots and hyphens
@@ -123,10 +121,15 @@ function results() {
     list = D.players.filter(p => nameHit(p.n, query)).sort((a, b) => use(b) - use(a));
     if (!list.length) h = `<p class="empty">No player matches “${esc(query)}”.</p>`;
   } else {
-    const s = LEAD[lead];
-    h = `<div class="chips">${Object.keys(LEAD).map(k => `<button data-lead="${k}" aria-pressed="${k === lead}">${k}</button>`).join("")}</div>`;
-    list = D.players.filter(p => col(p, s) > 0).map(p => [p, sum(vals(p, s))]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-    right = p => `${sum(vals(p, s))}<small>${fmt(avg(vals(p, s)), "rec")} a game</small>`;
+    const s = LEAD[lead], o = {sort: "total", fav: false, ...store.get("playf", {})}, fav = store.get("teams", []);
+    const by = {total: p => sum(vals(p, s)), avg: p => avg(vals(p, s)), proj: p => p.pr?.[s]?.v ?? 0}, val = by[o.sort] || by.total;
+    h = `<div class="chips">${Object.keys(LEAD).map(k => `<button data-lead="${k}" aria-pressed="${k === lead}">${k}</button>`).join("")}</div><div class="tools">${select("playf.sort", o.sort, [["total", "Season total"], ["avg", "Per game"], ["proj", "Next projection"], ["name", "Player name"]], "Sort")}${fav.length ? toggleBtn("playf.fav", o.fav, "My teams") : ""}</div>`;
+    const most = Math.max(0, ...D.players.map(p => p.log.length)), only = o.fav && fav.length;
+    list = D.players.filter(p => col(p, s) > 0 && (!only || fav.includes(p.t)) && val(p) > 0 && (o.sort !== "avg" || p.log.length >= most / 3));   // one big game shouldn't top the per-game list
+    list.sort(o.sort === "name" ? (x, y) => x.n.localeCompare(y.n) : (x, y) => val(y) - val(x));
+    const each = p => fmt(avg(vals(p, s)), "rec");
+    right = p => o.sort === "proj" ? `${fmt(p.pr[s].v, s)}<small>projected</small>` : o.sort === "avg" ? `${each(p)}<small>a game</small>` : `${sum(vals(p, s))}<small>${each(p)} a game</small>`;
+    if (!list.length) h += `<p class="empty">No one to show here.</p>`;
   }
   if (list.length) h += `<div class="card">${list.slice(0, shown).map(p => row(p, undefined, right(p))).join("")}${list.length > shown ? `<button class="more" data-do="more">Show more</button>` : ""}</div>`;
   box.innerHTML = h;
@@ -158,19 +161,22 @@ function pick(p, s) {
   let c = src[k]; if (!c || (c === "me" ? m == null : !b[c])) c = m != null ? "me" : b.dk ? "dk" : b.fd ? "fd" : null;
   return {b, m, c, line: c === "me" ? m : c ? b[c][0] : null};
 }
+const sideOf = {};                                    // More or Less, remembered per stat while the app is open
 function propBlock(p, s) {
-  const pr = p.pr?.[s], v = vals(p, s), {b, m, c, line} = pick(p, s), ln = line ?? (s === "td" ? .5 : null);
+  const pr = p.pr?.[s], v = vals(p, s), {b, m, c, line} = pick(p, s), ln = line ?? (s === "td" ? .5 : null), sd = sideOf[p.id + s] || "more", less = sd === "less";
   const last = p.log.slice(-10), xs = v.slice(-10), max = Math.max(1, ...xs, ln || 0, pr ? pr.v : 0) * 1.15, H = x => Math.max(0, x) / max * 100;
-  const over = a => a.filter(x => x > ln).length, ch = pr && ln != null ? chance(pr, s, ln) : null;
+  const hit = x => less ? x < ln : x > ln, over = pr && ln != null ? modelOver(pr, s, ln) : null, ch = over == null ? null : less ? 1 - over : over;
   let say = "";
-  if (pr && ln != null && !ONE.has(s)) { const d = pr.v - ln, a = Math.abs(d); say = a < .05 ? "Projection matches the line." : `Projection is ${YARDS.has(s) ? a.toFixed(1) : a.toFixed(1)} ${d > 0 ? "above" : "below"} the line.`; }
-  const price = c && c !== "me" ? implied(b[c][1]) : null;
-  let h = `<section class="field"><div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div class="ring" style="--p:${ch != null ? Math.round(ch * 100) : 0}"><strong>${ch != null ? pct(ch) : "–"}</strong>Chance of ${s === "td" && ln === .5 ? "a touchdown" : "going over"}</div></div>
-  ${say ? `<p class="say">${say}</p>` : ""}${price ? `<p class="say">${BOOK[c]}'s price implies about ${Math.round(price * 100)}%.</p>` : ""}`;
-  if (xs.length) h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map((x, i) => `<div class="${ln != null && x > ln ? "hit" : ""}" style="--i:${i};height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
-  ${ln != null ? `<p class="say">Over ${ln} in ${over(v.slice(-5))} of the last ${Math.min(5, v.length)}, and ${over(v)} of ${v.length} this season.</p>` : ""}`;
-  else h += `<p class="say">No games played this season.</p>`;
-  h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>` + pickButtons(p, s, ln, c);
+  if (pr && ln != null && !ONE.has(s)) { const d = pr.v - ln, x = Math.abs(d); say = x < .05 ? "Projection matches the line." : `Projection is ${x.toFixed(1)} ${d > 0 ? "above" : "below"} the line, which leans ${d > 0 ? "More" : "Less"}.`; }
+  const bk = bookOver(p, s), same = bk && bk.line === ln, raw = c && c !== "me" && !less ? implied(b[c][1]) : null, price = same ? (less ? 1 - bk.p : bk.p) : raw;
+  let h = `<section class="field">${ln != null ? `<div class="seg" role="group" aria-label="Which side">${["more", "less"].map(x => `<button data-look="${x}" aria-pressed="${sd === x}">${SIDE[x]}</button>`).join("")}</div>` : ""}<div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div class="ring"><strong>${ch == null ? "–" : less && ch > .03 && ch < .97 ? 100 - Math.round(over * 100) + "%" : pct(ch)}</strong>Our chance of ${s === "td" && ln === .5 ? (less ? "no touchdown" : "a touchdown") : less ? "going under" : "going over"}</div></div>
+  ${say ? `<p class="say">${say}</p>` : ""}${price ? `<p class="say">${same ? "Sportsbook prices say" : `${BOOK[c]}${c === "dk" ? "'" : "'s"} price implies`} about ${Math.round(price * 100)}%.</p>` : ""}`;
+  if (xs.length) {
+    const all = record(v, ln, sd), five = record(v.slice(-5), ln, sd), ties = v.length - all[1];
+    h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map((x, i) => `<div class="${ln != null && hit(x) ? "hit" : ""}" style="--i:${i};height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
+  ${ln != null ? `<p class="say">${less ? "Under" : "Over"} ${ln} in ${five[0]} of the last ${five[1]}, and ${all[0]} of ${all[1]} this season.${ties ? ` ${ties} tie${ties > 1 ? "s" : ""} left out.` : ""}</p>` : ""}`;
+  } else h += `<p class="say">No games played this season.</p>`;
+  h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>` + pickButton(p, s, ln, c, sd);
   return h;
 }
 function why(p, s) {
@@ -237,7 +243,7 @@ function render() {
   } else view.innerHTML = h.startsWith("p-") ? playerView(h.slice(2)) : h.startsWith("g-") ? gameView(h.slice(2)) : (V[h] || V.games)();
   view.querySelectorAll(".cut").forEach(i => i.onerror = () => i.remove());
   if (h === "players") results();
-  document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === h ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === (h === "teams" ? "saved" : h) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   view.classList.toggle("enter", last !== h || bounce); const opened = last !== h && h.startsWith("p-") && byId.get(h.slice(2));
   if (opened) intro(opened); else if (bounce) countUp(); bounce = false;
   if (last !== h) { window.scrollTo(0, /^[pg]-/.test(h) && !returning ? 0 : scrolls[h] || 0); last = h; }
@@ -249,6 +255,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !D) return; const d = b.dataset, id = last.slice(2);
   if (d.team) keep(() => toggle("teams", d.team));
   else if (d.stat) keep(() => { stat[id] = d.stat; bounce = true; });
+  else if (d.look) keep(() => { sideOf[id + (stat[id] || mainStat(byId.get(id)))] = d.look; });
   else if (d.src) keep(() => { const s = stat[id] || mainStat(byId.get(id)); src[id + s] = d.src; });
   else if (d.lead) { lead = d.lead; shown = 40; const x = b.parentNode.scrollLeft; results(); view.querySelector(".chips").scrollLeft = x; }
   else if (d.do === "more") { shown += 60; results(); }

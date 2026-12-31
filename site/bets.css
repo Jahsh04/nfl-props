@@ -1,0 +1,45 @@
+/* Bet tracker */
+[hidden]{display:none!important}
+#slip{position:fixed;inset:auto 12px calc(env(safe-area-inset-bottom) + 66px);z-index:4;max-width:30rem;margin:0 auto;background:#1f5fd0;border-radius:16px;box-shadow:0 10px 30px #000a;font-weight:700}
+#slip>span{display:block;padding:14px 16px}#slip a{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:0 16px}#slip b{font:italic 800 1.4rem/1 var(--num)}
+body:has(#slip:not([hidden])) main{padding-bottom:calc(env(safe-area-inset-bottom) + 160px)}
+.btn.go{background:#1f5fd0;font-weight:700}.form .go{width:100%;justify-content:center;min-height:50px;margin-top:4px}
+.pk{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:10px 14px;border-top:1px solid #ffffff0d;background:linear-gradient(90deg,color-mix(in srgb,var(--pop) 20%,transparent),transparent 60%)}.pk .lg{width:38px;height:38px}
+.pk b{display:block;font-weight:700;font-size:1.05rem;line-height:1.25}.pk .dim{display:block;font-weight:600}.pk .x{width:44px;height:44px;font-size:1.05rem;color:var(--dim)}
+.edit{grid-column:1/-1;display:flex;gap:10px;align-items:flex-end;padding:4px 0}.edit .seg{flex:1.4}.edit label{flex:1}
+.seg{display:flex;gap:4px;background:#0a0f1d;border-radius:12px;padding:4px}.seg button{flex:1;min-height:44px;border-radius:9px;font-weight:700;line-height:1.2}.seg [aria-pressed=true]{background:#2b4680}.seg [disabled]{opacity:.55}
+.form{padding:14px;border-top:1px solid #ffffff0d}.form .seg button{min-height:56px}.two-in{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.slipcard label,.paid{font-size:.85rem;font-weight:600;color:var(--dim);display:block}.slipcard input,.paid input{display:block;width:100%;height:46px;margin-top:4px;border:0;border-radius:10px;background:#0a0f1d;padding:0 12px;font:800 1.4rem/1 var(--num);color:#fff}
+.err{color:var(--warn);font-weight:700}.err:empty,#bk:empty{display:none}.paid{padding:12px 14px 4px}.hint{padding:4px 14px;font-size:.88rem;font-weight:600;color:var(--dim)}
+.en .top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 10px;font:italic 800 1.5rem/1 var(--num)}.en .top strong{font-size:1.9rem;font-style:normal}
+.won .top,.pos strong,.res.win{color:#4be08a}.lost .top,.neg strong,.res.loss{color:#ff8b7e}.check .top,.res.check{color:#ffd166}
+.res{text-align:end;font-weight:700;font-size:.86rem;max-width:6.5rem}.res strong{display:block;font:800 1.6rem/1 var(--num)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 14px;border-top:1px solid #ffffff0d}.foot .dim{font-weight:600}.foot>span:last-child{flex:none}.foot button{min-height:44px;padding:0 8px;color:var(--link);font-weight:700}
+.sum .big{font-weight:700;margin-bottom:14px}.sum .big strong{display:block;font:800 4.2rem/1 var(--num)}.sum .trio div:first-child strong{color:#fff}.sum .trio .pos strong{color:#4be08a}.sum .trio strong{font-size:2.2rem}
+.note label input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.note label:focus-within{outline:3px solid var(--link)}
+/* Player page: which side, and one button to add it */
+.seg small{display:block;font:600 .8rem/1.3 system-ui;color:var(--dim)}
+.field>.seg{margin-bottom:14px}.field .seg [aria-pressed=true]{background:var(--pop);color:#070a12}
+.addpick{display:block;width:100%;min-height:56px;border-radius:14px;background:#1f5fd0;font:800 1.35rem/1.15 var(--num);margin:10px 0}.addpick[aria-pressed=true]{background:#1b2742}
+/* Best picks */
+.bp{border-top:1px solid #ffffff0d;background:linear-gradient(90deg,color-mix(in srgb,var(--pop) 22%,transparent),transparent 62%)}.bp:first-child{border-top:0}
+.bp>a{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px 2px}.bp .lg{width:42px;height:42px}.bp b{display:block;font-weight:700;font-size:1.1rem;line-height:1.2}
+.what{display:block;font:800 1.2rem/1.2 var(--num);margin-top:2px}.ch{text-align:end;font-weight:600;font-size:.8rem;color:var(--dim)}.ch strong{display:block;font:800 2rem/1 var(--num);color:#fff}
+.because{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:2px 14px 12px 68px;font-size:.9rem;font-weight:600;color:var(--dim)}.because em{font-style:normal}
+.because button{flex:none;width:46px;height:46px;border-radius:50%;background:#1f5fd0;color:#fff;font:700 1.6rem/1 system-ui}.because [aria-pressed=true]{background:#1f8a4c;font-size:1.2rem}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.sel{display:flex;align-items:center;gap:6px;min-height:44px;padding-left:14px;border-radius:12px;background:var(--card);font-weight:600;font-size:.92rem}.sel>span{color:var(--dim)}
+.sel select{-webkit-appearance:none;appearance:none;min-height:44px;font-size:16px;font-weight:700;border:0;padding:0 34px 0 0;border-radius:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d5def0' stroke-width='2.5'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") right 10px center/18px no-repeat}.sel option{background:#121827}
+.tgl{min-height:44px;padding:0 14px;border-radius:12px;background:var(--card);font-weight:700;font-size:.92rem}.tgl[aria-pressed=true]{background:#2b4680}
+/* Builder: is it worth it, and do the picks fit */
+.worth{padding:14px;border-top:1px solid #ffffff0d}.worth:empty{display:none}.odds{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;font-size:.84rem;font-weight:600;color:var(--dim)}.odds strong{display:block;font:800 2rem/1 var(--num);color:#fff}
+.verdict{font:800 1.3rem/1.15 var(--num);margin:12px 0 2px}.good{color:#4be08a}.even{color:#ffd166}.bad{color:#ff8b7e}
+.fit{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:10px 14px;border-top:1px solid #ffffff0d;font-size:.9rem;font-weight:600;color:var(--dim)}.fit b{display:block;color:#fff}.fit i{font:800 1.05rem/1.3 var(--num);min-width:3.4rem}
+/* Money and budget */
+.meter{height:10px;border-radius:5px;background:#0a0f1d;overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;background:#4f94ff;border-radius:5px}.meter .full{background:#ff8b7e}
+.bud{align-items:flex-end}.bud input{height:46px;width:8rem;border:0;border-radius:10px;background:#0a0f1d;padding:0 12px;font:800 1.4rem/1 var(--num);color:#fff;display:block;margin-top:4px}
+#slip .pos{color:#a5f5c6}#slip .neg{color:#ffd0ca}.sum .trio strong{font-size:min(2.2rem,8.5cqw)}
+.teams{grid-template-columns:repeat(auto-fill,minmax(9.6rem,1fr))}.teams button{padding:0 10px;gap:8px;font-size:.9rem}.teams .lg{width:36px;height:36px}
+@media(prefers-reduced-motion:no-preference){.new{animation:land .5s cubic-bezier(.2,1.4,.4,1) backwards}.won.new{animation:land .5s cubic-bezier(.2,1.4,.4,1) backwards,shine 1.6s .3s ease-out}}
+@keyframes land{from{transform:scale(.94);opacity:0}}@keyframes shine{0%,100%{box-shadow:0 0 0 1px #ffffff08,0 10px 30px #0008}35%{box-shadow:0 0 44px #4be08a99}}
+.tools{flex-wrap:nowrap}.sel{flex:1 1 0;padding-left:0}.sel>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sel select{width:100%;padding-left:14px;text-overflow:ellipsis}.tgl{flex:none;padding:0 12px}
+.tools{flex-wrap:wrap}.sel{min-width:7.2rem}.sum .trio{grid-template-columns:repeat(3,1fr)}.sum .trio strong{font-size:min(2.1rem,8cqw)}
