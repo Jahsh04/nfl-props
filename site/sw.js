@@ -12,7 +12,8 @@ self.addEventListener("fetch", e => {
     }));
     return;
   }
-  e.respondWith(fetch(e.request).then(r => {
+  // no-cache asks the server every time; otherwise GitHub's 10-minute cache can mix old and new files
+  e.respondWith(fetch(e.request.url, {cache: "no-cache"}).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); }
     return r;
   }).catch(async () => (await caches.match(e.request, {ignoreSearch: true})) || Response.error()));

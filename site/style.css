@@ -14,7 +14,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:
 #tabs a[aria-current]{color:var(--link);font-weight:600}
 .card{background:var(--card);border-radius:14px;margin:10px 0;overflow:hidden}
 .note{padding:14px 16px}.note b{display:block}.note .row{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
-.btn{min-height:44px;padding:0 18px;border-radius:22px;background:var(--field);color:#fff;font-weight:600;display:inline-flex;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:22px;background:#1f5fd0;color:#fff;font-weight:600;display:inline-flex;align-items:center}
 .btn.plain{background:none;color:var(--link);padding:0 6px}
 .game{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 16px;align-items:center}
 .tm{display:flex;align-items:center;gap:10px;font:700 1.25rem/1.35 var(--num)}.tm .lg{width:30px;height:30px;margin:2px 0}
@@ -91,16 +91,25 @@ body{background:radial-gradient(120% 420px at 50% -80px,#1c3d8f 0,transparent 70
 .pl .lg{width:46px;height:46px}.chips button{font-weight:700;}.chips button[aria-pressed=true]{box-shadow:none}
 #tabs{background:#0a0f1d}
 .bars .pj{background:none}
-.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 12px;padding:4px 16px 10px;scroll-padding:16px;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:-20px -16px -4px;padding:24px 16px 26px;scroll-padding:16px;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
 .pc{flex:none;width:172px;scroll-snap-align:start;border-radius:18px;background:#121827;overflow:hidden;padding-bottom:12px;box-shadow:0 0 0 1px color-mix(in srgb,var(--pop) 14%,transparent),0 0 22px color-mix(in srgb,var(--pop) 22%,transparent)}
 .ph{display:block;position:relative;height:124px;overflow:hidden;background:radial-gradient(90% 90% at 80% 40%,color-mix(in srgb,var(--pop) 55%,transparent),transparent 70%),linear-gradient(160deg,var(--tc),#070a12 115%)}
 .ph .lg.big{position:absolute;width:128px;height:128px;left:-14px;top:-6px}.ph .cut{height:118px;right:-18px}
-.pc b{display:block;padding:9px 12px 0;font:italic 800 1.35rem/1.05 var(--num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc>.dim{display:block;padding:1px 12px 0;font-weight:600;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc{display:flex;flex-direction:column}.pc b{display:block;padding:9px 12px 0;font:italic 800 1.35rem/1.05 var(--num)}.pc b small{display:block;font:italic 700 1rem/1.1 var(--num)}.pc>.dim{display:block;padding:2px 12px 0;font-weight:600;font-size:.82rem}.pc .two{margin-top:auto}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px 0;font-size:.8rem;font-weight:600;color:var(--dim)}.two strong{display:block;font:800 2.1rem/1 var(--num);color:#fff}.two span:first-child strong{color:var(--pop)}
 .rail.wrap{flex-wrap:wrap;overflow:visible}.wrap .pc{width:calc(50% - 6px);max-width:220px}
 /* Outlines stay barely visible; what's selected shows by its fill instead */
 .src .on,.teams [aria-pressed=true]{border-color:transparent}.src .on{background:color-mix(in srgb,var(--pop) 26%,#121827)}.teams [aria-pressed=true]{background:#1d3566}input[type=search]{border-color:#ffffff10}
 .trio strong{contain:layout paint}.hold .bars div{animation-play-state:paused!important}.who h1,.who p{will-change:transform,opacity}
+/* Nothing gets cut off: big numbers and names size themselves to the space they have */
+.field{container-type:inline-size}.trio{grid-template-columns:.95fr 1.15fr 1fr}.trio strong{font-size:min(3.1rem,14cqw);white-space:nowrap}
+.who{container-type:inline-size}.who h1{font-size:min(3.7rem,calc(66cqw/var(--n)*1.88));overflow-wrap:normal}
+.xs span{overflow:visible;white-space:nowrap}
+.pc{width:max(172px,10.2rem)}.wrap .pc{width:calc(50% - 6px)}.wrap .pc .two strong{font-size:min(2.1rem,9vw)}
+@media(max-width:359px){.xs{font-size:9.5px;gap:3px}.bars{gap:3px}.bars span{font-size:.88rem}.game{padding:12px;column-gap:8px}.tm{gap:7px;font-size:1.12rem}.tm .lg{width:30px;height:30px}.tm small{font-size:.76rem}.when{font-size:.78rem}.who p{max-width:86%}.wrap .pc .two{gap:6px;font-size:.7rem;padding-inline:10px}}
+input::placeholder{color:var(--dim);opacity:1}
+/* Solid strip behind the iPhone clock and battery once the page moves */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:#070a12;opacity:0;transition:opacity .15s;z-index:6;pointer-events:none}body.moved::before{opacity:1}
 /* Bet tracker */
 [hidden]{display:none!important}
 #slip{position:fixed;inset:auto 12px calc(env(safe-area-inset-bottom) + 66px);z-index:4;max-width:30rem;margin:0 auto;background:#1f5fd0;border-radius:16px;box-shadow:0 10px 30px #000a;font-weight:700}

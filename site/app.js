@@ -38,7 +38,7 @@ const signed = o => o == null ? "" : +o > 0 && !String(o).startsWith("+") ? "+" 
 function injury(p) {
   if (p.st === "RES") return ["Injured reserve", "On injured reserve, so no projection."];
   if (p.st === "CUT") return ["Not on a team", "Not on an active roster."];
-  const [st, part, prac] = p.inj || [];
+  const [st, why0, prac] = p.inj || [], part = (why0 || "").replace(/^not injury related - /i, "");
   if (st) return [st, `${st} for the next game${part ? " (" + part.toLowerCase() + ")" : ""}.`];
   if (prac && !/^Full/.test(prac)) return ["", `${/^Did/.test(prac) ? "Did not practice" : "Limited in practice"}${part ? " (" + part.toLowerCase() + ")" : ""}. No game status yet.`];
   return ["", ""];
@@ -55,22 +55,24 @@ function row(p, s = mainStat(p), right) {
   }
   return `<a class="pl" style="--tc:${color(p.t)};--pop:${pop(p.t)}" href="#p-${esc(p.id)}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(abbr(p.t))}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span></span><span class="val">${right}</span></a>`;
 }
+const names = p => { const [first, ...rest] = p.n.split(" "); return [first, rest.join(" ")]; };
+const longest = n => Math.max(7, ...n.split(/(?<=-)| /).map(w => w.length));   // letters in the longest unbreakable piece
 const face = (p, w) => /^\d+$/.test(p.img) ? `<img class="cut" loading="lazy" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.img}.png&w=${w}&h=${Math.round(w * .727)}" alt="">` : "";
 function photoCard(p) {                               // swipeable card: photo, projection and line side by side
   const s = mainStat(p), pr = p.pr[s], {line, c} = pick(p, s), tag = injury(p)[0];
-  return `<a class="pc" style="--tc:${color(p.t)};--pop:${pop(p.t)}" href="#p-${esc(p.id)}"><span class="ph">${logo(p.t, "big")}${face(p, 350)}</span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(S[s][0].toLowerCase())}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span><span class="two"><span><strong>${fmt(pr.v, s)}</strong>projection</span><span><strong>${line ?? "–"}</strong>${c === "me" ? "your line" : line != null ? "line" : "no line"}</span></span></a>`;
+  return `<a class="pc" style="--tc:${color(p.t)};--pop:${pop(p.t)}" href="#p-${esc(p.id)}"><span class="ph">${logo(p.t, "big")}${face(p, 350)}</span><b><small>${esc(names(p)[0])}</small>${esc(names(p)[1])}</b><span class="dim">${esc(p.p)} · ${esc(S[s][0].toLowerCase())}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span><span class="two"><span><strong>${fmt(pr.v, s)}</strong>projection</span><span><strong>${line ?? "–"}</strong>${c === "me" ? "your line" : line != null ? "line" : "no line"}</span></span></a>`;
 }
 const rail = ps => ps.length ? `<div class="rail">${ps.map(photoCard).join("")}</div>` : "";
 function keyPlayers(t, limits) {                             // likely contributors for a team, most involved first
   const out = [];
-  for (const [g, n] of limits) out.push(...D.players_by_team[t].filter(p => p.g === g && p.pr?.[mainStat(p)])
+  for (const [g, n] of limits) out.push(...D.players_by_team[t].filter(p => p.g === g && p.pr?.[mainStat(p)] && +fmt(p.pr[mainStat(p)].v, mainStat(p)) > 0)
     .map(p => [p, p.pr[mainStat(p)].v * .5 ** missed(p) * (L.lines[p.id] ? 4 : 1)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]));
   return out;
 }
 function gameCard(g) {
   const tm = (t, pts) => `<span class="tm">${logo(t)}${esc(tname(t).split(" ").pop())}${pts != null ? `<small>proj. ${pts}</small>` : ""}</span>`;
-  const live = Date.parse(g.at) < Date.now();
-  return `<div class="card gm" style="--a:${color(g.away)};--b:${color(g.home)}"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a></div>`;
+  const ago = Date.now() - Date.parse(g.at);
+  return `<div class="card gm" style="--a:${color(g.away)};--b:${color(g.home)}"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${ago > 4 * 36e5 ? "Finished" : ago > 0 ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a></div>`;
 }
 function freshness() {
   const t = D.through;
@@ -107,6 +109,11 @@ const KEY = [["QB",1],["RB",1],["WR",2],["TE",1]], stars = store.get("saved", []
     <p class="dim">If betting stops being fun, call or text 1-800-GAMBLER. It's free and confidential.</p>`;
   }
 };
+const plain = s => s.normalize("NFKD").toLowerCase().replace(/[^a-z -]/g, "").replace(/[ -]+/g, " ").trim();
+function nameHit(name, q) {                          // any word of the name, with or without spaces, dots and hyphens
+  const words = plain(name).split(" "), want = plain(q).replace(/ /g, "");
+  return want !== "" && words.some((w, i) => words.slice(i).join("").startsWith(want));
+}
 function results() {
   const box = $("res"); if (!box) return;
   const f = s => s.normalize("NFKD").toLowerCase().replace(/[^a-z ]/g, ""), q = f(query).trim();
@@ -128,7 +135,7 @@ function gameView(id) {
   const g = D.slate.find(x => x.id === id); if (!g) return `<p class="empty">That game has been played. <a href="#games">See what's next</a></p>`;
   const lim = [["QB",1],["RB",3],["WR",5],["TE",2],["K",1]], def = [["LB",4],["DB",4],["DL",3]];
   const fav = store.get("teams", []), order = fav.includes(g.home) && !fav.includes(g.away) ? [g.home, g.away] : [g.away, g.home];
-  const line = g.spread == null ? "" : `${g.spread === 0 ? "Even game" : `${abbr(g.spread > 0 ? g.home : g.away)} favored by ${Math.abs(g.spread)}`} · total ${g.total}`;
+  const line = g.spread == null ? "" : `${g.spread === 0 ? "Even game" : `${abbr(g.spread > 0 ? g.home : g.away)} favored by ${Math.abs(g.spread)}`}${g.total == null ? "" : ` · total ${g.total}`}`;
   return `<div class="hero vs" style="--tc:${color(g.away)};--tc2:${color(g.home)};--pop:${pop(order[0])}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button></div><div class="duo">${logo(g.away, "big")}<span>at</span>${logo(g.home, "big")}</div><h1>${esc(tname(g.away).split(" ").pop())} at ${esc(tname(g.home).split(" ").pop())}</h1><p>${when(g.at, {weekday:"long", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}<br>${line}</p></div>` +
     order.map(t => `<h2 class="th">${logo(t)}${esc(tname(t))}</h2><div class="card">${keyPlayers(t, lim).map(p => row(p)).join("")}</div><h2>${esc(tname(t).split(" ").pop())} defense</h2><div class="card">${keyPlayers(t, def).map(p => row(p)).join("")}</div>`).join("");
 }
@@ -137,9 +144,9 @@ function playerView(id) {
   const p = byId.get(id); if (!p) return `<p class="empty">That player isn't in this season's list. <a href="#players">Search again</a></p>`;
   const g = gameOf(p.t), [, note] = injury(p), props = (PROPS[p.g] || []), s = stat[id] && props.includes(stat[id]) ? stat[id] : props[0];
   const saved = store.get("saved", []).includes(id), gone = missed(p);
-  const [first, ...rest] = p.n.split(" ");
+  const [first, rest] = names(p);
   let h = `<div class="pg" style="--tc:${color(p.t)};--pop:${pop(p.t)}"><div class="hero me"><div class="mv l1">${logo(p.t, "big")}</div><div class="mv l2">${face(p, 600)}</div><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
-  <div class="who"><h1><small>${esc(first)}</small>${esc(rest.join(" "))}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div>`;
+  <div class="who"><h1 style="--n:${longest(rest)}"><small>${esc(first)}</small>${esc(rest)}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div>`;
   const msg = note || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
   if (msg) h += `<div class="status">${esc(msg)}</div>`;
   if (s) h += `<div class="chips">${props.map(k => `<button data-stat="${k}" aria-pressed="${k === s}">${S[k][0]}</button>`).join("")}</div>` + propBlock(p, s) + why(p, s);
@@ -181,7 +188,8 @@ function seasonBlock(p) {
   return `<h2>${D.season} season, ${n} game${n > 1 ? "s" : ""}</h2><div class="card scroll"><table><thead><tr><th>Week</th>${c.map(k => `<th>${label(k)}</th>`).join("")}</tr></thead><tbody>${[...p.log].reverse().map(g => `<tr><th>${g[0]} ${g[2] ? "vs" : "at"} ${esc(abbr(g[1]))}</th>${g.slice(3).map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${c.map(k => `<td>${sum(vals(p, k))}</td>`).join("")}</tr><tr><th>Per game</th>${c.map(k => `<td>${avg(vals(p, k)).toFixed(1)}</td>`).join("")}</tr></tfoot></table></div>`;
 }
 
-let last = "", scrolls = {}, bounce = false;
+let last = "", scrolls = {}, bounce = false, step = history.state?.step ?? 0;   // step: how many pages deep, so Back never leaves the app
+history.scrollRestoration = "manual"; history.replaceState({step}, "");
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const photo = p => `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.img}.png&w=600&h=436`;
 function preload(p) {                                 // on touch, before the page opens
@@ -232,7 +240,7 @@ function render() {
   document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === h ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   view.classList.toggle("enter", last !== h || bounce); const opened = last !== h && h.startsWith("p-") && byId.get(h.slice(2));
   if (opened) intro(opened); else if (bounce) countUp(); bounce = false;
-  if (last !== h) { window.scrollTo(0, /^[pg]-/.test(h) ? 0 : scrolls[h] || 0); last = h; }
+  if (last !== h) { window.scrollTo(0, /^[pg]-/.test(h) && !returning ? 0 : scrolls[h] || 0); last = h; }
   slip();
 }
 const keep = f => { const y = scrollY, x = view.querySelector(".chips")?.scrollLeft; f(); render(); scrollTo(0, y); const c = view.querySelector(".chips"); if (c && x) c.scrollLeft = x; };
@@ -246,19 +254,25 @@ document.addEventListener("click", e => {
   else if (d.do === "more") { shown += 60; results(); }
   else if (d.do === "tip") keep(() => store.set("tip", 1));
   else if (d.do === "save") keep(() => toggle("saved", d.id));
-  else if (d.do === "back") hops > 0 ? history.back() : location.hash = "games";
+  else if (d.do === "back") step > 0 ? history.back() : location.hash = "games";
 });
 document.addEventListener("input", e => { if (e.target.id === "q") { query = e.target.value; shown = 40; results(); } });
 document.addEventListener("change", e => {
   if (e.target.id !== "mine") return;
   const id = last.slice(2), p = byId.get(id), s = stat[id] || mainStat(p), all = store.get("mine", {}), t = e.target.value.trim().replace(",", "."), n = parseFloat(t);
   if (t === "") delete all[id + s]; else if (n >= 0 && n < 1000) all[id + s] = {v: n, k: weekKey(p)};
-  for (const k in all) if (all[k].k < weekKey(p) && all[k].k !== "off") delete all[k];
+  const live = new Set(Object.values(D.next).map(n => `${n.y}-${n.w}`)); for (const k in all) if (all[k].k !== "off" && !live.has(all[k].k)) delete all[k];
   src[id + s] = "me"; keep(() => store.set("mine", all));
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "mine") e.target.blur(); });
 document.addEventListener("pointerdown", e => { const l = e.target.closest?.('a[href^="#p-"]'), p = l && byId.get(l.getAttribute("href").slice(3)); if (p) preload(p); }, {passive: true});
-let hops = 0; addEventListener("hashchange", () => { hops++; if (D) render(); });
+let returning = false;
+addEventListener("hashchange", () => {
+  const seen = history.state?.step; returning = seen != null;
+  step = seen ?? step + 1; if (!returning) history.replaceState({step}, "");
+  if (D) render(); returning = false;
+});
+addEventListener("scroll", () => document.body.classList.toggle("moved", scrollY > 12), {passive: true});
 
 async function load() {
   const get = f => fetch(f, {cache: "no-cache"}).then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
