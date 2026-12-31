@@ -196,7 +196,13 @@ function countUp() {                                  // roll the big numbers up
 function render() {
   const h = decodeURIComponent(location.hash.slice(1)) || "games";
   if (last !== h) scrolls[last] = window.scrollY;
-  view.innerHTML = h.startsWith("p-") ? playerView(h.slice(2)) : h.startsWith("g-") ? gameView(h.slice(2)) : (V[h] || V.games)();
+  const head = last === h && h.startsWith("p-") && view.querySelector(".hero.me");
+  if (head) {                                         // same player: leave the name and photo alone, redraw the stats
+    const t = document.createElement("template"); t.innerHTML = playerView(h.slice(2)); const next = t.content.querySelector(".hero.me");
+    head.querySelector("[data-do=save]").setAttribute("aria-pressed", next.querySelector("[data-do=save]").getAttribute("aria-pressed"));
+    while (head.nextSibling) head.nextSibling.remove();
+    while (next.nextSibling) head.parentNode.append(next.nextSibling);
+  } else view.innerHTML = h.startsWith("p-") ? playerView(h.slice(2)) : h.startsWith("g-") ? gameView(h.slice(2)) : (V[h] || V.games)();
   view.querySelectorAll(".cut").forEach(i => i.onerror = () => i.remove());
   if (h === "players") results();
   document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === h ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
