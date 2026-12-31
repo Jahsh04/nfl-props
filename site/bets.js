@@ -45,17 +45,20 @@ function settle(e) {
 function pickButtons(p, s, line, c) {                 // on the player page, under the lines
   const n = D.next[p.t]; if (!n || !gameOf(p.t)) return "";
   if (line == null) return `<p class="dim">Type Sleeper's line above to add this to your picks.</p>`;
-  const on = draft().picks.find(k => k.id === p.id && k.s === s);
+  const on = draft().picks.find(k => k.id === p.id && k.s === s && k.line === line);
   return `<div class="ml">${["more", "less"].map(d => `<button data-pick="${d}" data-line="${line}" aria-pressed="${on?.side === d}">${SIDE[d]} than ${line}<small>${on?.side === d ? "On your slip" : "Add to my picks"}</small></button>`).join("")}</div>${c === "me" ? "" : `<p class="dim">Sleeper's number can be different. Type it in above first so your pick is graded right.</p>`}`;
 }
 function togglePick(p, s, side, line) {
   const d = draft(), g = gameOf(p.t), n = D.next[p.t], old = d.picks.findIndex(k => k.id === p.id);
-  if (old >= 0 && d.picks[old].s === s && d.picks[old].side === side) d.picks.splice(old, 1);
+  if (old >= 0 && d.picks[old].s === s && d.picks[old].side === side && d.picks[old].line === line) d.picks.splice(old, 1);
   else {
     const k = {id: p.id, n: p.n, t: p.t, s, line, side, y: n.y, w: n.w, opp: n.opp, at: g.at};
     if (old >= 0) d.picks[old] = k; else if (d.picks.length < 8) d.picks.push(k); else { flash("A Sleeper entry holds 8 picks at most."); return; }
   }
   store.set("draft", d);
+}
+function slipLine(p, s, n) {                          // typing Sleeper's line also corrects a pick already on the slip
+  const d = draft(), k = d.picks.find(k => k.id === p.id && k.s === s); if (k) { k.line = n; store.set("draft", d); }
 }
 let flashT;
 function flash(t) { const b = $("slip"); b.innerHTML = `<span>${esc(t)}</span>`; b.hidden = false; clearTimeout(flashT); flashT = setTimeout(() => { flashT = 0; slip(); }, 3000); }

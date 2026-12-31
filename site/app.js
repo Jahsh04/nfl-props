@@ -116,11 +116,11 @@ function nameHit(name, q) {                          // any word of the name, wi
 }
 function results() {
   const box = $("res"); if (!box) return;
-  const f = s => s.normalize("NFKD").toLowerCase().replace(/[^a-z ]/g, ""), q = f(query).trim();
+  const q = plain(query);
   let list, right = () => undefined, h = "";
   if (q) {
     const use = p => p.log.length + (p.pr ? 20 : 0);
-    list = D.players.filter(p => { const n = f(p.n); return n.startsWith(q) || n.includes(" " + q); }).sort((a, b) => use(b) - use(a));
+    list = D.players.filter(p => nameHit(p.n, query)).sort((a, b) => use(b) - use(a));
     if (!list.length) h = `<p class="empty">No player matches “${esc(query)}”.</p>`;
   } else {
     const s = LEAD[lead];
@@ -262,7 +262,7 @@ document.addEventListener("change", e => {
   const id = last.slice(2), p = byId.get(id), s = stat[id] || mainStat(p), all = store.get("mine", {}), t = e.target.value.trim().replace(",", "."), n = parseFloat(t);
   if (t === "") delete all[id + s]; else if (n >= 0 && n < 1000) all[id + s] = {v: n, k: weekKey(p)};
   const live = new Set(Object.values(D.next).map(n => `${n.y}-${n.w}`)); for (const k in all) if (all[k].k !== "off" && !live.has(all[k].k)) delete all[k];
-  src[id + s] = "me"; keep(() => store.set("mine", all));
+  src[id + s] = "me"; if (n >= 0 && n < 1000) slipLine(p, s, n); keep(() => store.set("mine", all));
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "mine") e.target.blur(); });
 document.addEventListener("pointerdown", e => { const l = e.target.closest?.('a[href^="#p-"]'), p = l && byId.get(l.getAttribute("href").slice(3)); if (p) preload(p); }, {passive: true});
