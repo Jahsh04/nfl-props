@@ -71,8 +71,8 @@ body{background:radial-gradient(120% 420px at 50% -80px,#1c3d8f 0,transparent 70
 .vs{background:linear-gradient(100deg,var(--tc) 0 46%,var(--tc2) 54%)}
 .pl{background:linear-gradient(90deg,color-mix(in srgb,var(--pop) 24%,transparent),transparent 62%)}
 .gm .game{background:linear-gradient(100deg,color-mix(in srgb,var(--a) 75%,transparent),transparent 45%),linear-gradient(80deg,transparent 60%,color-mix(in srgb,var(--b) 55%,transparent))}
-.card{box-shadow:0 0 0 1px #ffffff12,0 10px 30px #0008}
-.field{background:linear-gradient(180deg,color-mix(in srgb,var(--pop) 26%,#0d1322),#0d1322 70%);box-shadow:0 0 0 1px color-mix(in srgb,var(--pop) 45%,transparent),0 0 38px color-mix(in srgb,var(--pop) 28%,transparent);--field:#0d1322}
+.card{box-shadow:0 0 0 1px #ffffff08,0 10px 30px #0008}
+.field{background:linear-gradient(180deg,color-mix(in srgb,var(--pop) 26%,#0d1322),#0d1322 70%);box-shadow:0 0 0 1px color-mix(in srgb,var(--pop) 14%,transparent),0 0 38px color-mix(in srgb,var(--pop) 28%,transparent);--field:#0d1322}
 .trio div:first-child strong{color:var(--pop)}.bars .hit{background:linear-gradient(var(--pop),color-mix(in srgb,var(--pop) 45%,transparent));box-shadow:0 0 16px color-mix(in srgb,var(--pop) 60%,transparent)}.bars div{background:#ffffff2e}
 .chips button[aria-pressed=true]{background:var(--pop,#4fc3ff);color:#070a12}#tabs{background:#0a0f1df5;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}#tabs a[aria-current]{color:#4fc3ff}.src .on{border-color:var(--pop)}
 @media(prefers-reduced-motion:no-preference){
@@ -92,9 +92,11 @@ body{background:radial-gradient(120% 420px at 50% -80px,#1c3d8f 0,transparent 70
 #tabs{background:#0a0f1d}
 .bars .pj{background:none}
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 12px;padding:4px 16px 10px;scroll-padding:16px;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}
-.pc{flex:none;width:172px;scroll-snap-align:start;border-radius:18px;background:#121827;overflow:hidden;padding-bottom:12px;box-shadow:0 0 0 1px color-mix(in srgb,var(--pop) 45%,transparent),0 0 22px color-mix(in srgb,var(--pop) 22%,transparent)}
+.pc{flex:none;width:172px;scroll-snap-align:start;border-radius:18px;background:#121827;overflow:hidden;padding-bottom:12px;box-shadow:0 0 0 1px color-mix(in srgb,var(--pop) 14%,transparent),0 0 22px color-mix(in srgb,var(--pop) 22%,transparent)}
 .ph{display:block;position:relative;height:124px;overflow:hidden;background:radial-gradient(90% 90% at 80% 40%,color-mix(in srgb,var(--pop) 55%,transparent),transparent 70%),linear-gradient(160deg,var(--tc),#070a12 115%)}
 .ph .lg.big{position:absolute;width:128px;height:128px;left:-14px;top:-6px}.ph .cut{height:118px;right:-18px}
 .pc b{display:block;padding:9px 12px 0;font:italic 800 1.35rem/1.05 var(--num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc>.dim{display:block;padding:1px 12px 0;font-weight:600;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px 0;font-size:.8rem;font-weight:600;color:var(--dim)}.two strong{display:block;font:800 2.1rem/1 var(--num);color:#fff}.two span:first-child strong{color:var(--pop)}
 .rail.wrap{flex-wrap:wrap;overflow:visible}.wrap .pc{width:calc(50% - 6px);max-width:220px}
+/* Outlines stay barely visible; what's selected shows by its fill instead */
+.src .on,.teams [aria-pressed=true]{border-color:transparent}.src .on{background:color-mix(in srgb,var(--pop) 26%,#121827)}.teams [aria-pressed=true]{background:#1d3566}input[type=search]{border-color:#ffffff10}
