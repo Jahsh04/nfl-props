@@ -26,3 +26,6 @@ for s, r in sorted(by.items()):
     print(f"{s}: {len(r)} lines, projection/line median {statistics.median(r):.2f}, above the line {sum(x > 1 for x in r)/len(r):.0%}")
 none = [P[i]["n"] for i in l["lines"] if i in P and "pr" not in P[i]]
 print(f"{len(none)} players have a line but no projection: {sorted(none)[:12]}")
+if os.environ.get("PRINT_LINES"):   # manual runs only: the lines as one compressed log row, for testing pages against real ones
+    import base64, zlib
+    print("LINES64 " + base64.b64encode(zlib.compress(open(f"{D}/lines.json","rb").read(), 9)).decode())

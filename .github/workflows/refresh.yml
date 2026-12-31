@@ -5,6 +5,8 @@ on:
     - cron: "23 16 * * *"   # lines before the early Sunday games, and a second try at stats
     - cron: "23 22 * * *"   # lines before the night games
   workflow_dispatch:
+    inputs:
+      print_lines: {description: "Print the lines in the log, for testing", type: boolean, default: false}
   push: {branches: [main]}
 permissions: {contents: write, pages: write, id-token: write}
 concurrency: {group: pages, cancel-in-progress: false}
@@ -24,6 +26,7 @@ jobs:
           PREVIOUS_LINES_URL: https://jahsh04.github.io/nfl-props/data/lines.json
       - run: python scripts/logos.py
       - run: python scripts/check.py
+        env: {PRINT_LINES: "${{ inputs.print_lines && '1' || '' }}"}
       # Free GitHub Pages needs a public repository, so skip publishing while it is private.
       - uses: actions/configure-pages@v5
         if: ${{ !github.event.repository.private }}

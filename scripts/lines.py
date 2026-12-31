@@ -75,7 +75,10 @@ def main():
     if prev:
         try: result = get(prev)
         except (OSError, ValueError): pass
-    if key:
+    # Publishing code changes shouldn't use up the free plan, so reuse lines from the last 3 hours
+    recent = result.get("at") and now - dt.datetime.strptime(result["at"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=dt.timezone.utc) < dt.timedelta(hours=3)
+    if recent and os.environ.get("GITHUB_EVENT_NAME") == "push": print(f"Lines from {result['at']} are recent, so they were kept.")
+    elif key:
         try:
             q = {"leagueID":"NFL","oddsAvailable":"true","bookmakerID":",".join(BOOKS),"limit":25,
                  "startsAfter":now.strftime("%Y-%m-%dT%H:%M:%SZ"),"startsBefore":(now+dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")}
