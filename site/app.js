@@ -51,20 +51,26 @@ function row(p, s = mainStat(p), right) {
   const pr = p.pr?.[s], tag = injury(p)[0];
   if (!right) {
     const b = bookLines(p, s), l = b.dk || b.fd, m = mine(p, s);
-    right = pr ? `${fmt(pr.v, s)}<small>${esc(S[s][0].toLowerCase())}${m != null ? ` · yours ${m}` : l ? ` · line ${l[0]}` : ""}</small>` : `<small>${tag ? "" : "No projection"}</small>`;
+    right = pr ? `${fmt(pr.v, s)}<small>${esc(S[s][0].toLowerCase())}${m != null ? `<br>your line ${m}` : l ? `<br>line ${l[0]}` : ""}</small>` : `<small>${tag ? "" : "No projection"}</small>`;
   }
   return `<a class="pl" style="--tc:${color(p.t)};--pop:${pop(p.t)}" href="#p-${esc(p.id)}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(abbr(p.t))}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span></span><span class="val">${right}</span></a>`;
 }
+const face = (p, w) => /^\d+$/.test(p.img) ? `<img class="cut" loading="lazy" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.img}.png&w=${w}&h=${Math.round(w * .727)}" alt="">` : "";
+function photoCard(p) {                               // swipeable card: photo, projection and line side by side
+  const s = mainStat(p), pr = p.pr[s], {line, c} = pick(p, s), tag = injury(p)[0];
+  return `<a class="pc" style="--tc:${color(p.t)};--pop:${pop(p.t)}" href="#p-${esc(p.id)}"><span class="ph">${logo(p.t, "big")}${face(p, 350)}</span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(S[s][0].toLowerCase())}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span><span class="two"><span><strong>${fmt(pr.v, s)}</strong>projection</span><span><strong>${line ?? "–"}</strong>${c === "me" ? "your line" : line != null ? "line" : "no line"}</span></span></a>`;
+}
+const rail = ps => ps.length ? `<div class="rail">${ps.map(photoCard).join("")}</div>` : "";
 function keyPlayers(t, limits) {                             // likely contributors for a team, most involved first
   const out = [];
   for (const [g, n] of limits) out.push(...D.players_by_team[t].filter(p => p.g === g && p.pr?.[mainStat(p)])
-    .map(p => [p, p.pr[mainStat(p)].v * .5 ** missed(p)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]));
+    .map(p => [p, p.pr[mainStat(p)].v * .5 ** missed(p) * (L.lines[p.id] ? 4 : 1)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]));
   return out;
 }
-function gameCard(g, extra = "") {
+function gameCard(g) {
   const tm = (t, pts) => `<span class="tm">${logo(t)}${esc(tname(t).split(" ").pop())}${pts != null ? `<small>proj. ${pts}</small>` : ""}</span>`;
   const live = Date.parse(g.at) < Date.now();
-  return `<div class="card gm" style="--a:${color(g.away)};--b:${color(g.home)}"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a>${extra}</div>`;
+  return `<div class="card gm" style="--a:${color(g.away)};--b:${color(g.home)}"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a></div>`;
 }
 function freshness() {
   const t = D.through;
@@ -78,9 +84,11 @@ const V = {
     let h = `<h1>${D.slate.length ? ({REG:"Week " + D.slate[0].w, WC:"Wild card round", DIV:"Divisional round", CON:"Conference championships", SB:"Super Bowl"}[D.slate[0].type] || "Next games") : "Season over"}</h1><p class="dim">${esc(freshness())}</p>`;
     const ios = /iPhone|iPad/.test(navigator.userAgent), tip = ios && !standalone() && !store.get("tip", 0);
     if (tip) h += `<div class="card note"><b>Put this on your Home Screen</b>Tap Share, then Add to Home Screen. It opens full screen with its own icon. Do this before you pick teams, because the app keeps its own settings.<div class="row"><button class="btn plain" data-do="tip">Got it</button></div></div>`;
-    else if (!fav.length) h += `<div class="card note"><b>Which teams come first?</b>Pick your teams and their games go to the top. This phone remembers them.<div class="row"><a class="btn" href="#teams">Pick teams</a></div></div>`;
+    if (!tip && !fav.length) h += `<div class="card note"><b>Which teams come first?</b>Pick your teams and their games go to the top. This phone remembers them.<div class="row"><a class="btn" href="#teams">Pick teams</a></div></div>`;
     const f = D.slate.filter(isF), r = D.slate.filter(g => !isF(g));
-    if (f.length) h += `<h2>Your teams</h2>` + f.map(g => gameCard(g, [g.away, g.home].filter(t => fav.includes(t)).flatMap(t => keyPlayers(t, [["QB",1],["RB",1],["WR",2],["TE",1]])).map(p => row(p)).join(""))).join("");
+const KEY = [["QB",1],["RB",1],["WR",2],["TE",1]], stars = store.get("saved", []).map(i => byId.get(i)).filter(p => p?.pr?.[mainStat(p)]);
+    if (stars.length) h += `<h2>Your players</h2>` + rail(stars);
+    for (const g of f) h += [g.away, g.home].filter(t => fav.includes(t)).map(t => `<h2 class="th">${logo(t)}${esc(tname(t))}</h2>` + rail(keyPlayers(t, KEY))).join("") + gameCard(g);
     if (r.length) h += `<h2>${f.length ? "Other games" : "All games"}</h2>` + r.map(g => gameCard(g)).join("");
     if (!D.slate.length) h += `<p class="empty">No games are scheduled right now. You can still look up every player's ${D.season} stats under Players.</p>`;
     return h;
@@ -90,7 +98,7 @@ const V = {
   },
   saved() {
     const ids = store.get("saved", []).map(i => byId.get(i)).filter(Boolean);
-    return `<h1>Saved</h1>` + (ids.length ? `<div class="card">${ids.map(p => row(p)).join("")}</div>` : `<p class="empty">Tap the star on a player to keep them here.</p>`);
+    return `<h1>Saved</h1>` + (ids.length ? `<div class="rail wrap">${ids.map(p => p.pr?.[mainStat(p)] ? photoCard(p) : "").join("")}</div>` + (ids.some(p => !p.pr?.[mainStat(p)]) ? `<h2>Not projected this week</h2><div class="card">${ids.filter(p => !p.pr?.[mainStat(p)]).map(p => row(p)).join("")}</div>` : "") : `<p class="empty">Tap the star on a player to keep them here. Their stats and lines keep updating.</p>`);
   },
   teams() {
     const fav = store.get("teams", []);
@@ -130,7 +138,7 @@ function playerView(id) {
   const g = gameOf(p.t), [, note] = injury(p), props = (PROPS[p.g] || []), s = stat[id] && props.includes(stat[id]) ? stat[id] : props[0];
   const saved = store.get("saved", []).includes(id), gone = missed(p);
   const [first, ...rest] = p.n.split(" ");
-  let h = `<div class="pg" style="--tc:${color(p.t)};--pop:${pop(p.t)}"><div class="hero me">${logo(p.t, "big")}${/^\d+$/.test(p.img) ? `<img class="cut" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.img}.png&w=600&h=436" alt="">` : ""}<div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
+  let h = `<div class="pg" style="--tc:${color(p.t)};--pop:${pop(p.t)}"><div class="hero me">${logo(p.t, "big")}${face(p, 600)}<div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
   <div class="who"><h1><small>${esc(first)}</small>${esc(rest.join(" "))}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div>`;
   const msg = note || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
   if (msg) h += `<div class="status">${esc(msg)}</div>`;
