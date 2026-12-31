@@ -1,0 +1,216 @@
+"use strict";
+const TEAMS = {ARI:["Arizona Cardinals","#97233f"],ATL:["Atlanta Falcons","#a71930"],BAL:["Baltimore Ravens","#241773"],BUF:["Buffalo Bills","#00338d"],CAR:["Carolina Panthers","#00699b"],CHI:["Chicago Bears","#0b162a"],CIN:["Cincinnati Bengals","#c33a0c"],CLE:["Cleveland Browns","#4a2a12"],DAL:["Dallas Cowboys","#003594"],DEN:["Denver Broncos","#c03c0a"],DET:["Detroit Lions","#0069a6"],GB:["Green Bay Packers","#203731"],HOU:["Houston Texans","#03202f"],IND:["Indianapolis Colts","#002c5f"],JAX:["Jacksonville Jaguars","#00606f"],KC:["Kansas City Chiefs","#c4122f"],LA:["Los Angeles Rams","#003594"],LAC:["Los Angeles Chargers","#0068a8"],LV:["Las Vegas Raiders","#1c1c1c"],MIA:["Miami Dolphins","#00727a"],MIN:["Minnesota Vikings","#4f2683"],NE:["New England Patriots","#002244"],NO:["New Orleans Saints","#6d5a30"],NYG:["New York Giants","#0b2265"],NYJ:["New York Jets","#125740"],PHI:["Philadelphia Eagles","#004c54"],PIT:["Pittsburgh Steelers","#26292b"],SEA:["Seattle Seahawks","#002244"],SF:["San Francisco 49ers","#aa0000"],TB:["Tampa Bay Buccaneers","#b00a0a"],TEN:["Tennessee Titans","#0c2340"],WAS:["Washington Commanders","#5a1414"]};
+const S = {pass_yds:["Pass yards","passing yards"],pass_td:["Pass TDs","passing touchdowns"],cmp:["Completions","completions"],att:["Pass attempts","pass attempts"],int:["Interceptions","interceptions thrown"],rush_yds:["Rush yards","rushing yards"],car:["Carries","carries"],rush_td:["Rush TDs","rushing touchdowns"],rec:["Receptions","receptions"],rec_yds:["Rec yards","receiving yards"],tgt:["Targets","targets"],rec_td:["Rec TDs","receiving touchdowns"],td:["Anytime TD","touchdowns"],tkl:["Tackles","tackles + assists"],sack:["Sacks","sacks"],dint:["Interceptions","interceptions"],pd:["Pass breakups","passes defended"],fgm:["Field goals","field goals made"],fga:["FG attempts","field goal attempts"],xpm:["Extra points","extra points made"],kpts:["Kicking points","kicking points"],punts:["Punts","punts"],punt_yds:["Punt yards","punt yards"],in20:["Inside 20","punts inside the 20"]};
+const PROPS = {QB:["pass_yds","pass_td","cmp","att","int","rush_yds","car","td"],RB:["rush_yds","car","rec","rec_yds","tgt","td"],WR:["rec_yds","rec","tgt","td"],TE:["rec_yds","rec","tgt","td"],K:["kpts","fgm","xpm"],DL:["tkl","sack"],LB:["tkl","sack"],DB:["tkl","pd","dint"],P:["punts","punt_yds","in20"]};
+const YARDS = new Set(["pass_yds","rush_yds","rec_yds"]), ONE = new Set(["td","pass_td","int","sack","dint"]);
+const LEAD = {"Rec yards":"rec_yds","Rush yards":"rush_yds","Pass yards":"pass_yds","Receptions":"rec","Touchdowns":"td","Tackles":"tkl","Sacks":"sack","Interceptions":"dint","Kicking":"kpts"};
+const BOOK = {dk:"DraftKings", fd:"FanDuel"};
+const $ = id => document.getElementById(id), view = $("view");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const abbr = t => t === "LA" ? "LAR" : t, tname = t => (TEAMS[t] || [t])[0], color = t => (TEAMS[t] || [0,"#333"])[1];
+const fmt = (v, s) => ONE.has(s) ? (Number.isInteger(v) ? v : v.toFixed(v < 1 ? 2 : 1)) : YARDS.has(s) ? Math.round(v) : (Number.isInteger(v) ? v : v.toFixed(1));
+const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("nfl." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("nfl." + k, JSON.stringify(v)); } catch {} }};
+let D, L = {at: null, lines: {}}, byId = new Map(), loaded = 0, lead = "Rec yards", shown = 40, query = "";
+
+const when = (iso, o) => new Date(iso).toLocaleString([], o);
+const gameOf = t => D.slate.find(g => (g.home === t || g.away === t));
+const col = (p, s) => { const i = (D.cols[p.g] || []).indexOf(s); return i < 0 ? -1 : i + 3; };
+const vals = (p, s) => { const i = col(p, s); return i < 0 ? [] : p.log.map(g => g[i]); };
+const sum = a => a.reduce((x, y) => x + y, 0), avg = a => a.length ? sum(a) / a.length : 0;
+const mainStat = p => (PROPS[p.g] || [])[0];
+const bookLines = (p, s) => { const l = L.lines[p.id]; return l && l[s] && (!l.at || Date.parse(l.at) > Date.now() - 4 * 36e5) ? l[s] : {}; };
+const weekKey = p => { const n = D.next[p.t]; return n ? `${n.y}-${n.w}` : "off"; };
+const mine = (p, s) => { const m = store.get("mine", {})[p.id + s]; return m && m.k === weekKey(p) ? m.v : null; };
+function chance(pr, s, line) {                        // chance of finishing above the line
+  const c = pr.c;
+  if (!YARDS.has(s)) return c[Math.floor(line)] ?? 0.005;
+  if (line <= c[0]) return .97; if (line >= c[20]) return .03;
+  const i = c.findIndex(x => x > line), a = c[i-1], b = c[i];
+  return 1 - (i - 1 + (line - a) / (b - a || 1)) / 20;
+}
+const pct = x => x < .03 ? "<3%" : x > .97 ? ">97%" : Math.round(x * 100) + "%";
+const implied = o => { o = +o; return !o ? null : o > 0 ? 100 / (o + 100) : -o / (-o + 100); };
+const signed = o => o == null ? "" : +o > 0 && !String(o).startsWith("+") ? "+" + o : String(o);
+
+function injury(p) {
+  if (p.st === "RES") return ["Injured reserve", "On injured reserve, so no projection."];
+  if (p.st === "CUT") return ["Not on a team", "Not on an active roster."];
+  const [st, part, prac] = p.inj || [];
+  if (st) return [st, `${st} for the next game${part ? " (" + part.toLowerCase() + ")" : ""}.`];
+  if (prac && !/^Full/.test(prac)) return ["", `${/^Did/.test(prac) ? "Did not practice" : "Limited in practice"}${part ? " (" + part.toLowerCase() + ")" : ""}. No game status yet.`];
+  return ["", ""];
+}
+function missed(p) {                                  // weeks since the player last appeared
+  const w = Math.max(0, ...D.players_by_team[p.t].map(q => q.log.length ? q.log.at(-1)[0] : 0));
+  return w - (p.log.length ? p.log.at(-1)[0] : 0);
+}
+function row(p, s = mainStat(p), right) {
+  const pr = p.pr?.[s], tag = injury(p)[0];
+  if (!right) {
+    const b = bookLines(p, s), l = b.dk || b.fd, m = mine(p, s);
+    right = pr ? `${fmt(pr.v, s)}<small>${esc(S[s][0].toLowerCase())}${m != null ? ` · yours ${m}` : l ? ` · line ${l[0]}` : ""}</small>` : `<small>${tag ? "" : "No projection"}</small>`;
+  }
+  return `<a class="pl" href="#p-${esc(p.id)}"><span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(abbr(p.t))}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span></span><span class="val">${right}</span></a>`;
+}
+function keyPlayers(t, limits) {                             // likely contributors for a team, most involved first
+  const out = [];
+  for (const [g, n] of limits) out.push(...D.players_by_team[t].filter(p => p.g === g && p.pr?.[mainStat(p)])
+    .map(p => [p, p.pr[mainStat(p)].v * .5 ** missed(p)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]));
+  return out;
+}
+function gameCard(g, extra = "") {
+  const tm = (t, pts) => `<span class="tm"><i style="background:${color(t)}"></i>${esc(tname(t).split(" ").pop())}${pts != null ? `<small>${pts} expected pts</small>` : ""}</span>`;
+  const live = Date.parse(g.at) < Date.now();
+  return `<div class="card"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a>${extra}</div>`;
+}
+function freshness() {
+  const t = D.through;
+  return `Stats through ${abbr(t.away)} at ${abbr(t.home)}, ${when(t.at, {weekday:"short", month:"short", day:"numeric"})}. ${L.at ? "Lines from " + when(L.at, {weekday:"short", hour:"numeric", minute:"2-digit"}) + "." : "Sportsbook lines aren't connected yet."}`;
+}
+const standalone = () => navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+
+const V = {
+  games() {
+    const fav = store.get("teams", []), isF = g => fav.includes(g.home) || fav.includes(g.away);
+    let h = `<h1>${D.slate.length ? ({REG:"Week " + D.slate[0].w, WC:"Wild card round", DIV:"Divisional round", CON:"Conference championships", SB:"Super Bowl"}[D.slate[0].type] || "Next games") : "Season over"}</h1><p class="dim">${esc(freshness())}</p>`;
+    const ios = /iPhone|iPad/.test(navigator.userAgent), tip = ios && !standalone() && !store.get("tip", 0);
+    if (tip) h += `<div class="card note"><b>Put this on your Home Screen</b>Tap Share, then Add to Home Screen. It opens full screen with its own icon. Do this before you pick teams, because the app keeps its own settings.<div class="row"><button class="btn plain" data-do="tip">Got it</button></div></div>`;
+    else if (!fav.length) h += `<div class="card note"><b>Which teams come first?</b>Pick your teams and their games go to the top. This phone remembers them.<div class="row"><a class="btn" href="#teams">Pick teams</a></div></div>`;
+    const f = D.slate.filter(isF), r = D.slate.filter(g => !isF(g));
+    if (f.length) h += `<h2>Your teams</h2>` + f.map(g => gameCard(g, [g.away, g.home].filter(t => fav.includes(t)).flatMap(t => keyPlayers(t, [["QB",1],["RB",1],["WR",2],["TE",1]])).map(p => row(p)).join(""))).join("");
+    if (r.length) h += `<h2>${f.length ? "Other games" : "All games"}</h2>` + r.map(g => gameCard(g)).join("");
+    if (!D.slate.length) h += `<p class="empty">No games are scheduled right now. You can still look up every player's ${D.season} stats under Players.</p>`;
+    return h;
+  },
+  players() {
+    return `<h1>Players</h1><input id="q" type="search" placeholder="Search any player" aria-label="Search any player" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(query)}"><div id="res"></div>`;
+  },
+  saved() {
+    const ids = store.get("saved", []).map(i => byId.get(i)).filter(Boolean);
+    return `<h1>Saved</h1>` + (ids.length ? `<div class="card">${ids.map(p => row(p)).join("")}</div>` : `<p class="empty">Tap the star on a player to keep them here.</p>`);
+  },
+  teams() {
+    const fav = store.get("teams", []);
+    return `<h1>My teams</h1><p class="dim">Games for these teams go first. Saved on this device only.</p><div class="teams">${Object.keys(TEAMS).map(t => `<button data-team="${t}" aria-pressed="${fav.includes(t)}"><i style="background:${color(t)}"></i>${esc(tname(t))}</button>`).join("")}</div>
+    <h2>How the numbers work</h2><div class="card note"><p>Projections use each player's games this season, with recent ones counting more, and adjust for the opponent and how many points the team is expected to score.</p><p>The chance is based on how similar projections turned out in past games. It can't see everything a sportsbook can, such as late injury news, so a big gap from the line is often a reason to look closer, not a sure thing.</p><p class="dim">${esc(freshness())} Stats come from nflverse and lines from SportsGameOdds. Stats update each morning, and Sleeper's lines aren't available for free, so type those in yourself.</p></div>
+    <p class="dim">If betting stops being fun, call or text 1-800-GAMBLER. It's free and confidential.</p>`;
+  }
+};
+function results() {
+  const box = $("res"); if (!box) return;
+  const f = s => s.normalize("NFKD").toLowerCase().replace(/[^a-z ]/g, ""), q = f(query).trim();
+  let list, right = () => undefined, h = "";
+  if (q) {
+    const use = p => p.log.length + (p.pr ? 20 : 0);
+    list = D.players.filter(p => { const n = f(p.n); return n.startsWith(q) || n.includes(" " + q); }).sort((a, b) => use(b) - use(a));
+    if (!list.length) h = `<p class="empty">No player matches “${esc(query)}”.</p>`;
+  } else {
+    const s = LEAD[lead];
+    h = `<div class="chips">${Object.keys(LEAD).map(k => `<button data-lead="${k}" aria-pressed="${k === lead}">${k}</button>`).join("")}</div>`;
+    list = D.players.filter(p => col(p, s) > 0).map(p => [p, sum(vals(p, s))]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    right = p => `${sum(vals(p, s))}<small>${fmt(avg(vals(p, s)), "rec")} a game</small>`;
+  }
+  if (list.length) h += `<div class="card">${list.slice(0, shown).map(p => row(p, undefined, right(p))).join("")}${list.length > shown ? `<button class="more" data-do="more">Show more</button>` : ""}</div>`;
+  box.innerHTML = h;
+}
+function gameView(id) {
+  const g = D.slate.find(x => x.id === id); if (!g) return `<p class="empty">That game has been played. <a href="#games">See what's next</a></p>`;
+  const lim = [["QB",1],["RB",3],["WR",5],["TE",2],["K",1]], def = [["LB",4],["DB",4],["DL",3]];
+  const fav = store.get("teams", []), order = fav.includes(g.home) && !fav.includes(g.away) ? [g.home, g.away] : [g.away, g.home];
+  const line = g.spread == null ? "" : `${g.spread === 0 ? "Even game" : `${abbr(g.spread > 0 ? g.home : g.away)} favored by ${Math.abs(g.spread)}`} · total ${g.total}`;
+  return `<div class="hero" style="--tc:${color(order[0])}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button></div><h1>${esc(tname(g.away).split(" ").pop())} at ${esc(tname(g.home).split(" ").pop())}</h1><p>${when(g.at, {weekday:"long", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}<br>${line}</p></div>` +
+    order.map(t => `<h2>${esc(tname(t))}</h2><div class="card">${keyPlayers(t, lim).map(p => row(p)).join("")}</div><h2>${esc(tname(t).split(" ").pop())} defense</h2><div class="card">${keyPlayers(t, def).map(p => row(p)).join("")}</div>`).join("");
+}
+let stat = {}, src = {};
+function playerView(id) {
+  const p = byId.get(id); if (!p) return `<p class="empty">That player isn't in this season's list. <a href="#players">Search again</a></p>`;
+  const g = gameOf(p.t), [, note] = injury(p), props = (PROPS[p.g] || []), s = stat[id] && props.includes(stat[id]) ? stat[id] : props[0];
+  const saved = store.get("saved", []).includes(id), gone = missed(p);
+  let h = `<div class="hero" style="--tc:${color(p.t)}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
+  <div class="who"><div class="pic">${esc(p.n.split(" ").map(x => x[0]).slice(0, 2).join(""))}${/^https:\/\/static\.www\.nfl\.com\//.test(p.img) ? `<img src="${esc(p.img)}" alt="">` : ""}</div><div><h1>${esc(p.n)}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div></div>`;
+  const msg = note || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
+  if (msg) h += `<div class="status">${esc(msg)}</div>`;
+  if (s) h += `<div class="chips">${props.map(k => `<button data-stat="${k}" aria-pressed="${k === s}">${S[k][0]}</button>`).join("")}</div>` + propBlock(p, s) + why(p, s);
+  h += seasonBlock(p);
+  return h;
+}
+function pick(p, s) {
+  const b = bookLines(p, s), m = mine(p, s), k = p.id + s;
+  let c = src[k]; if (!c || (c === "me" ? m == null : !b[c])) c = m != null ? "me" : b.dk ? "dk" : b.fd ? "fd" : null;
+  return {b, m, c, line: c === "me" ? m : c ? b[c][0] : null};
+}
+function propBlock(p, s) {
+  const pr = p.pr?.[s], v = vals(p, s), {b, m, c, line} = pick(p, s), ln = line ?? (s === "td" ? .5 : null);
+  const last = p.log.slice(-10), xs = v.slice(-10), max = Math.max(1, ...xs, ln || 0, pr ? pr.v : 0) * 1.15, H = x => Math.max(0, x) / max * 100;
+  const over = a => a.filter(x => x > ln).length, ch = pr && ln != null ? chance(pr, s, ln) : null;
+  let say = "";
+  if (pr && ln != null && s !== "td") { const d = pr.v - ln, a = Math.abs(d); say = a < .05 ? "Projection matches the line." : `Projection is ${YARDS.has(s) ? a.toFixed(1) : ONE.has(s) ? a.toFixed(2) : a.toFixed(1)} ${d > 0 ? "above" : "below"} the line.`; }
+  const price = c && c !== "me" ? implied(b[c][1]) : null;
+  let h = `<section class="field"><div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div><strong>${ch != null ? pct(ch) : "–"}</strong>Chance of ${s === "td" && ln === .5 ? "a touchdown" : "going over"}</div></div>
+  ${say ? `<p class="say">${say}</p>` : ""}${price ? `<p class="say">${BOOK[c]}'s price implies about ${Math.round(price * 100)}%.</p>` : ""}`;
+  if (xs.length) h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map(x => `<div class="${ln != null && x > ln ? "hit" : ""}" style="height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
+  ${ln != null ? `<p class="say">Over ${ln} in ${over(v.slice(-5))} of the last ${Math.min(5, v.length)}, and ${over(v)} of ${v.length} this season.</p>` : ""}`;
+  else h += `<p class="say">No games played this season.</p>`;
+  h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]} <small>${esc([b[k][1] && "over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</small></strong></button>`).join("")}<label class="${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in" autocomplete="off" value="${m ?? ""}"></label></div>`;
+  return h;
+}
+function why(p, s) {
+  const v = vals(p, s), pr = p.pr?.[s]; if (!v.length) return "";
+  const f = x => fmt(x, YARDS.has(s) ? "rec" : s), n = D.next[p.t];
+  const d = pr ? Math.round((pr.o - 1) * 100) : 0, rows = [["Season average", f(avg(v))], ["Last 3 games", f(avg(v.slice(-3)))], ["Season high", Math.max(...v)]];
+  if (pr && n) rows.push([`${abbr(n.opp)} defense effect`, d ? `${d > 0 ? "+" : "−"}${Math.abs(d)}%` : "None"]);
+  return `<h2>Behind the number</h2><dl class="card">${rows.map(r => `<div><dt>${esc(r[0])}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`;
+}
+function seasonBlock(p) {
+  const c = D.cols[p.g] || [];
+  if (!p.log.length) return `<h2>${D.season} season</h2><p class="empty">No games played yet this season.</p>`;
+  if (!c.length) return `<h2>${D.season} season</h2><p class="empty">${p.log.length} games played. The league doesn't keep prop-type stats for this position.</p>`;
+  const n = p.log.length, label = k => k === "td" ? "All TDs" : S[k][0];
+  return `<h2>${D.season} season, ${n} game${n > 1 ? "s" : ""}</h2><div class="card scroll"><table><thead><tr><th>Week</th>${c.map(k => `<th>${label(k)}</th>`).join("")}</tr></thead><tbody>${[...p.log].reverse().map(g => `<tr><th>${g[0]} ${g[2] ? "vs" : "at"} ${esc(abbr(g[1]))}</th>${g.slice(3).map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${c.map(k => `<td>${sum(vals(p, k))}</td>`).join("")}</tr><tr><th>Per game</th>${c.map(k => `<td>${avg(vals(p, k)).toFixed(1)}</td>`).join("")}</tr></tfoot></table></div>`;
+}
+
+let last = "", scrolls = {};
+function render() {
+  const h = decodeURIComponent(location.hash.slice(1)) || "games";
+  if (last !== h) scrolls[last] = window.scrollY;
+  view.innerHTML = h.startsWith("p-") ? playerView(h.slice(2)) : h.startsWith("g-") ? gameView(h.slice(2)) : (V[h] || V.games)();
+  view.querySelectorAll(".pic img").forEach(i => i.onerror = () => i.remove());
+  if (h === "players") results();
+  document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === h ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (last !== h) { window.scrollTo(0, /^[pg]-/.test(h) ? 0 : scrolls[h] || 0); last = h; }
+}
+const keep = f => { const y = scrollY, x = view.querySelector(".chips")?.scrollLeft; f(); render(); scrollTo(0, y); const c = view.querySelector(".chips"); if (c && x) c.scrollLeft = x; };
+const toggle = (k, v) => { const a = store.get(k, []); store.set(k, a.includes(v) ? a.filter(x => x !== v) : [...a, v]); };
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !D) return; const d = b.dataset, id = last.slice(2);
+  if (d.team) keep(() => toggle("teams", d.team));
+  else if (d.stat) keep(() => stat[id] = d.stat);
+  else if (d.src) keep(() => { const s = stat[id] || mainStat(byId.get(id)); src[id + s] = d.src; });
+  else if (d.lead) { lead = d.lead; shown = 40; const x = b.parentNode.scrollLeft; results(); view.querySelector(".chips").scrollLeft = x; }
+  else if (d.do === "more") { shown += 60; results(); }
+  else if (d.do === "tip") keep(() => store.set("tip", 1));
+  else if (d.do === "save") keep(() => toggle("saved", d.id));
+  else if (d.do === "back") hops > 0 ? history.back() : location.hash = "games";
+});
+document.addEventListener("input", e => { if (e.target.id === "q") { query = e.target.value; shown = 40; results(); } });
+document.addEventListener("change", e => {
+  if (e.target.id !== "mine") return;
+  const id = last.slice(2), p = byId.get(id), s = stat[id] || mainStat(p), all = store.get("mine", {}), t = e.target.value.trim().replace(",", "."), n = parseFloat(t);
+  if (t === "") delete all[id + s]; else if (n >= 0 && n < 1000) all[id + s] = {v: n, k: weekKey(p)};
+  for (const k in all) if (all[k].k < weekKey(p) && all[k].k !== "off") delete all[k];
+  src[id + s] = "me"; keep(() => store.set("mine", all));
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "mine") e.target.blur(); });
+let hops = 0; addEventListener("hashchange", () => { hops++; if (D) render(); });
+
+async function load() {
+  const get = f => fetch(f, {cache: "no-cache"}).then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+  const [a, l] = await Promise.all([get("data/app.json"), get("data/lines.json").catch(() => L)]);
+  const fresh = !D || a.built !== D.built || l.at !== L.at; loaded = Date.now(); if (!fresh) return;
+  D = a; L = l; byId = new Map(D.players.map(p => [p.id, p])); D.players_by_team = {}; for (const t in TEAMS) D.players_by_team[t] = [];
+  for (const p of D.players) (D.players_by_team[p.t] ||= []).push(p);
+  if (document.activeElement?.id !== "mine" && document.activeElement?.id !== "q") { const y = scrollY; render(); scrollTo(0, y); }
+}
+load().catch(() => { view.innerHTML = `<p class="empty">Couldn't load the stats. Check your connection, then open the app again.</p>`; });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loaded > 15 * 6e4) load().catch(() => {}); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

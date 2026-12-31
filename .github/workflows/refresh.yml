@@ -1,0 +1,44 @@
+name: Refresh and publish
+on:
+  schedule:            # UTC. nflverse posts new stats around 3-5 am Eastern.
+    - cron: "23 10 * * *"   # stats + lines, early morning
+    - cron: "23 16 * * *"   # lines before the early Sunday games, and a second try at stats
+    - cron: "23 22 * * *"   # lines before the night games
+  workflow_dispatch:
+  push: {branches: [main]}
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: false}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python scripts/build.py
+      - run: python scripts/lines.py
+        env:
+          SGO_API_KEY: ${{ secrets.SGO_API_KEY }}
+          PREVIOUS_LINES_URL: https://jahsh04.github.io/nfl-props/data/lines.json
+      - run: python scripts/check.py
+      # Free GitHub Pages needs a public repository, so skip publishing while it is private.
+      - uses: actions/configure-pages@v5
+        if: ${{ !github.event.repository.private }}
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ !github.event.repository.private }}
+        with: {path: site}
+      - id: deploy
+        if: ${{ !github.event.repository.private }}
+        uses: actions/deploy-pages@v4
+      - name: Keep the schedule alive      # GitHub pauses schedules after 60 quiet days
+        if: github.event_name == 'schedule'
+        run: |
+          git fetch -q --depth=1 origin main
+          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ "$age" -ge 40 ]; then
+            date -u +%F > .last-active; git add .last-active
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Keep the daily refresh running"
+            git push -q
+          fi
