@@ -138,7 +138,7 @@ function playerView(id) {
   const g = gameOf(p.t), [, note] = injury(p), props = (PROPS[p.g] || []), s = stat[id] && props.includes(stat[id]) ? stat[id] : props[0];
   const saved = store.get("saved", []).includes(id), gone = missed(p);
   const [first, ...rest] = p.n.split(" ");
-  let h = `<div class="pg" style="--tc:${color(p.t)};--pop:${pop(p.t)}"><div class="hero me">${logo(p.t, "big")}${face(p, 600)}<div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
+  let h = `<div class="pg" style="--tc:${color(p.t)};--pop:${pop(p.t)}"><div class="hero me"><div class="mv l1">${logo(p.t, "big")}</div><div class="mv l2">${face(p, 600)}</div><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
   <div class="who"><h1><small>${esc(first)}</small>${esc(rest.join(" "))}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div>`;
   const msg = note || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
   if (msg) h += `<div class="status">${esc(msg)}</div>`;
@@ -182,8 +182,32 @@ function seasonBlock(p) {
 }
 
 let last = "", scrolls = {}, bounce = false;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const photo = p => `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.img}.png&w=600&h=436`;
+function preload(p) {                                 // on touch, before the page opens
+  if (/^\d+$/.test(p.img)) new Image().src = photo(p);
+  new Image().src = `logos/${p.t}-big.png`;
+}
+async function intro(p) {                             // once, when a player opens
+  const hero = view.querySelector(".hero.me"), stats = view.querySelector(".field");
+  if (!hero) return countUp();
+  if (calm() || !hero.animate) return;
+  const parts = [[".l1", "translate3d(48px,0,0) scale(1.08)", 0], [".l2", "translate3d(72px,0,0)", 90], [".who h1", "translate3d(-36px,0,0)", 140], [".who p", "translate3d(-28px,0,0)", 210], [".who p + p", "translate3d(-28px,0,0)", 260]]
+    .map(([q, from, wait]) => [hero.querySelector(q), from, wait]).filter(x => x[0]);
+  parts.forEach(([el]) => el.style.opacity = 0); stats?.classList.add("hold");
+  // Start only when the photo and logo are ready to paint, so nothing pops in halfway
+  const big = new Image(); big.src = `logos/${p.t}-big.png`; const cut = hero.querySelector(".cut");
+  await Promise.race([Promise.allSettled([big.decode(), cut ? cut.decode() : 0]), new Promise(f => setTimeout(f, 700))]);
+  await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
+  if (!hero.isConnected) return;
+  for (const [el, from, delay] of parts) {
+    el.animate([{opacity: 0, transform: from}, {opacity: 1, offset: .55}, {opacity: 1, transform: "none"}], {duration: 950, delay, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards"});
+    el.style.opacity = "";
+  }
+  setTimeout(() => { if (stats?.isConnected) { stats.classList.remove("hold"); countUp(); } }, 380);
+}
 function countUp() {                                  // roll the big numbers up when a player or stat opens
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (calm()) return;
   view.querySelectorAll(".trio strong").forEach(el => {
     const end = el.textContent, m = end.match(/^(\d+(?:\.(\d+))?)(%?)$/); if (!m) return;
     const t0 = performance.now(), step = t => {
@@ -206,7 +230,8 @@ function render() {
   view.querySelectorAll(".cut").forEach(i => i.onerror = () => i.remove());
   if (h === "players") results();
   document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === h ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  view.classList.toggle("enter", last !== h || bounce); if (last !== h || bounce) countUp(); bounce = false;
+  view.classList.toggle("enter", last !== h || bounce); const opened = last !== h && h.startsWith("p-") && byId.get(h.slice(2));
+  if (opened) intro(opened); else if (bounce) countUp(); bounce = false;
   if (last !== h) { window.scrollTo(0, /^[pg]-/.test(h) ? 0 : scrolls[h] || 0); last = h; }
 }
 const keep = f => { const y = scrollY, x = view.querySelector(".chips")?.scrollLeft; f(); render(); scrollTo(0, y); const c = view.querySelector(".chips"); if (c && x) c.scrollLeft = x; };
@@ -231,6 +256,7 @@ document.addEventListener("change", e => {
   src[id + s] = "me"; keep(() => store.set("mine", all));
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "mine") e.target.blur(); });
+document.addEventListener("pointerdown", e => { const l = e.target.closest?.('a[href^="#p-"]'), p = l && byId.get(l.getAttribute("href").slice(3)); if (p) preload(p); }, {passive: true});
 let hops = 0; addEventListener("hashchange", () => { hops++; if (D) render(); });
 
 async function load() {
