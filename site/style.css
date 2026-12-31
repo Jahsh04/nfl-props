@@ -20,10 +20,11 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:
 .btn{min-height:44px;padding:0 18px;border-radius:22px;background:var(--field);color:#fff;font-weight:600;display:inline-flex;align-items:center}
 .btn.plain{background:none;color:var(--link);padding:0 6px}
 .game{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 16px;align-items:center}
-.tm{display:flex;align-items:center;gap:10px;font:700 1.25rem/1.35 var(--num)}.tm i{width:6px;height:1.25rem;border-radius:3px;flex:none}
+.tm{display:flex;align-items:center;gap:10px;font:700 1.25rem/1.35 var(--num)}.tm .lg{width:30px;height:30px;margin:2px 0}
 .tm small{white-space:nowrap;font:400 .85rem system-ui;color:var(--dim)}
 .when{text-align:end;font-size:.85rem;color:var(--dim);grid-row:span 2;white-space:nowrap}.when b{color:var(--ink);font-weight:600;display:block}
-.pl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:10px 16px;min-height:56px;border-top:1px solid var(--rule)}.card>.pl:first-child{border-top:0}
+.lg{display:block;flex:none;width:38px;height:38px;border-radius:9px;background:var(--rule) center/cover no-repeat}
+.pl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 16px;min-height:56px;border-top:1px solid var(--rule)}.card>.pl:first-child{border-top:0}
 .pl b{display:block;font-weight:600;overflow-wrap:anywhere}.pl .dim{display:block}
 .val{text-align:end;font:700 1.45rem/1 var(--num);font-variant-numeric:tabular-nums}.val small{display:block;font:400 .78rem/1.3 system-ui;color:var(--dim)}
 .tag{color:var(--warn);font-weight:600}
@@ -32,6 +33,10 @@ input[type=search]{width:100%;height:48px;border:1px solid var(--rule);border-ra
 .chips button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);font-weight:600;font-size:.95rem}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .hero{margin:calc(-14px - env(safe-area-inset-top)) -16px 0;padding:calc(env(safe-area-inset-top) + 10px) 16px 16px;color:#fff;background:var(--tc)}
+.hero{position:relative;overflow:hidden}.hero>*{position:relative}.hero h1,.hero p{text-shadow:0 1px 4px rgba(0,0,0,.55)}
+.lg.back{position:absolute;inset:0 0 0 auto;width:62%;height:auto;border-radius:0;opacity:.45;-webkit-mask-image:linear-gradient(90deg,transparent,#000 75%);mask-image:linear-gradient(90deg,transparent,#000 75%)}
+.duo{display:flex;align-items:center;gap:12px;margin:4px 0 10px;font-weight:600}.duo .lg{width:64px;height:64px;border-radius:14px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}.th{display:flex;align-items:center;gap:10px}
+.bar [data-do=save]{background:rgba(0,0,0,.45);border-radius:50%;justify-content:center}
 .bar{display:flex;justify-content:space-between}.bar button,.bar a{min-width:44px;min-height:44px;display:inline-flex;align-items:center;gap:4px;color:#fff;font-weight:600}
 .bar svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.bar [aria-pressed=true] svg{fill:var(--flag);stroke:var(--flag)}
 .who{display:flex;gap:14px;align-items:center}.who h1{margin:0}.who p{margin:2px 0;font-size:.92rem}
@@ -56,7 +61,7 @@ dl{margin:0}dl div{display:flex;justify-content:space-between;gap:16px;padding:1
 th,td{padding:9px 10px;text-align:end;white-space:nowrap;border-top:1px solid var(--rule)}thead th{border:0;color:var(--dim);font-weight:500}
 th:first-child{position:sticky;left:0;background:var(--card);text-align:start;padding-left:16px;font-weight:500}tfoot th,tfoot td{font-weight:700}
 .teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.6rem,1fr));gap:8px}
-.teams button{min-height:52px;border-radius:12px;background:var(--card);display:flex;align-items:center;gap:10px;padding:0 12px;text-align:start;font-weight:600;border:2px solid transparent;font-size:.95rem}
-.teams i{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--rule)}.teams [aria-pressed=true]{border-color:var(--link)}.teams [aria-pressed=true]::after{content:"✓";margin-inline-start:auto;color:var(--link)}
+.teams button{min-height:60px;line-height:1.2;border-radius:12px;background:var(--card);display:flex;align-items:center;gap:10px;padding:0 12px;text-align:start;font-weight:600;border:2px solid transparent;font-size:.95rem}
+.teams .lg{width:36px;height:36px}.teams [aria-pressed=true]{border-color:var(--link)}.teams [aria-pressed=true]::after{content:"✓";margin-inline-start:auto;color:var(--link)}
 .empty{padding:28px 4px;color:var(--dim)}.more{width:100%;min-height:48px;color:var(--link);font-weight:600;border-top:1px solid var(--rule)}
 @media(prefers-reduced-motion:no-preference){.bars div{transition:height .25s}}

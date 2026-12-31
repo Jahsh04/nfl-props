@@ -22,6 +22,7 @@ jobs:
         env:
           SGO_API_KEY: ${{ secrets.SGO_API_KEY }}
           PREVIOUS_LINES_URL: https://jahsh04.github.io/nfl-props/data/lines.json
+      - run: python scripts/logos.py
       - run: python scripts/check.py
       # Free GitHub Pages needs a public repository, so skip publishing while it is private.
       - uses: actions/configure-pages@v5

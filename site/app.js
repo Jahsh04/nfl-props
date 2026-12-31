@@ -7,7 +7,8 @@ const LEAD = {"Rec yards":"rec_yds","Rush yards":"rush_yds","Pass yards":"pass_y
 const BOOK = {dk:"DraftKings", fd:"FanDuel"};
 const $ = id => document.getElementById(id), view = $("view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const abbr = t => t === "LA" ? "LAR" : t, tname = t => (TEAMS[t] || [t])[0], color = t => (TEAMS[t] || [0,"#333"])[1];
+const abbr = t => t === "LA" ? "LAR" : t, tname = t => (TEAMS[t] || [t])[0], color = t => (TEAMS[t] || [0,"#333333"])[1];
+const logo = (t, cls = "") => TEAMS[t] ? `<i class="lg ${cls}" style="background-color:${color(t)};background-image:url(logos/${t}.png)"></i>` : `<i class="lg ${cls}"></i>`;
 const fmt = (v, s) => ONE.has(s) ? (Number.isInteger(v) ? v : v.toFixed(v < 1 ? 2 : 1)) : YARDS.has(s) ? Math.round(v) : (Number.isInteger(v) ? v : v.toFixed(1));
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("nfl." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("nfl." + k, JSON.stringify(v)); } catch {} }};
 let D, L = {at: null, lines: {}}, byId = new Map(), loaded = 0, lead = "Rec yards", shown = 40, query = "";
@@ -50,7 +51,7 @@ function row(p, s = mainStat(p), right) {
     const b = bookLines(p, s), l = b.dk || b.fd, m = mine(p, s);
     right = pr ? `${fmt(pr.v, s)}<small>${esc(S[s][0].toLowerCase())}${m != null ? ` · yours ${m}` : l ? ` · line ${l[0]}` : ""}</small>` : `<small>${tag ? "" : "No projection"}</small>`;
   }
-  return `<a class="pl" href="#p-${esc(p.id)}"><span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(abbr(p.t))}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span></span><span class="val">${right}</span></a>`;
+  return `<a class="pl" style="background-image:linear-gradient(90deg,${color(p.t)}2b,transparent 65%)" href="#p-${esc(p.id)}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(abbr(p.t))}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span></span><span class="val">${right}</span></a>`;
 }
 function keyPlayers(t, limits) {                             // likely contributors for a team, most involved first
   const out = [];
@@ -59,7 +60,7 @@ function keyPlayers(t, limits) {                             // likely contribut
   return out;
 }
 function gameCard(g, extra = "") {
-  const tm = (t, pts) => `<span class="tm"><i style="background:${color(t)}"></i>${esc(tname(t).split(" ").pop())}${pts != null ? `<small>proj. ${pts}</small>` : ""}</span>`;
+  const tm = (t, pts) => `<span class="tm">${logo(t)}${esc(tname(t).split(" ").pop())}${pts != null ? `<small>proj. ${pts}</small>` : ""}</span>`;
   const live = Date.parse(g.at) < Date.now();
   return `<div class="card"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a>${extra}</div>`;
 }
@@ -91,7 +92,7 @@ const V = {
   },
   teams() {
     const fav = store.get("teams", []);
-    return `<h1>My teams</h1><p class="dim">Games for these teams go first. Saved on this device only.</p><div class="teams">${Object.keys(TEAMS).map(t => `<button data-team="${t}" aria-pressed="${fav.includes(t)}"><i style="background:${color(t)}"></i>${esc(tname(t))}</button>`).join("")}</div>
+    return `<h1>My teams</h1><p class="dim">Games for these teams go first. Saved on this device only.</p><div class="teams">${Object.keys(TEAMS).map(t => `<button data-team="${t}" aria-pressed="${fav.includes(t)}">${logo(t)}${esc(tname(t))}</button>`).join("")}</div>
     <h2>How the numbers work</h2><div class="card note"><p>Projections use each player's games this season, with recent ones counting more, and adjust for the opponent and how many points the team is expected to score. The projection is the middle outcome: about half of similar players finished above it.</p><p>The chance is based on how similar projections turned out in past games. It can't see everything a sportsbook can, such as late injury news, so a big gap from the line is often a reason to look closer, not a sure thing.</p><p>Expect receiving projections to land under the sportsbook's line more often than over it. Books mostly post lines for players about to have a bigger role, which past games don't show.</p><p class="dim">${esc(freshness())} Stats come from nflverse and lines from SportsGameOdds. Stats update each morning, and Sleeper's lines aren't available for free, so type those in yourself.</p></div>
     <p class="dim">If betting stops being fun, call or text 1-800-GAMBLER. It's free and confidential.</p>`;
   }
@@ -118,15 +119,15 @@ function gameView(id) {
   const lim = [["QB",1],["RB",3],["WR",5],["TE",2],["K",1]], def = [["LB",4],["DB",4],["DL",3]];
   const fav = store.get("teams", []), order = fav.includes(g.home) && !fav.includes(g.away) ? [g.home, g.away] : [g.away, g.home];
   const line = g.spread == null ? "" : `${g.spread === 0 ? "Even game" : `${abbr(g.spread > 0 ? g.home : g.away)} favored by ${Math.abs(g.spread)}`} · total ${g.total}`;
-  return `<div class="hero" style="--tc:${color(order[0])}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button></div><h1>${esc(tname(g.away).split(" ").pop())} at ${esc(tname(g.home).split(" ").pop())}</h1><p>${when(g.at, {weekday:"long", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}<br>${line}</p></div>` +
-    order.map(t => `<h2>${esc(tname(t))}</h2><div class="card">${keyPlayers(t, lim).map(p => row(p)).join("")}</div><h2>${esc(tname(t).split(" ").pop())} defense</h2><div class="card">${keyPlayers(t, def).map(p => row(p)).join("")}</div>`).join("");
+  return `<div class="hero" style="--tc:${color(order[0])}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button></div><div class="duo">${logo(g.away)}<span>at</span>${logo(g.home)}</div><h1>${esc(tname(g.away).split(" ").pop())} at ${esc(tname(g.home).split(" ").pop())}</h1><p>${when(g.at, {weekday:"long", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}<br>${line}</p></div>` +
+    order.map(t => `<h2 class="th">${logo(t)}${esc(tname(t))}</h2><div class="card">${keyPlayers(t, lim).map(p => row(p)).join("")}</div><h2>${esc(tname(t).split(" ").pop())} defense</h2><div class="card">${keyPlayers(t, def).map(p => row(p)).join("")}</div>`).join("");
 }
 let stat = {}, src = {};
 function playerView(id) {
   const p = byId.get(id); if (!p) return `<p class="empty">That player isn't in this season's list. <a href="#players">Search again</a></p>`;
   const g = gameOf(p.t), [, note] = injury(p), props = (PROPS[p.g] || []), s = stat[id] && props.includes(stat[id]) ? stat[id] : props[0];
   const saved = store.get("saved", []).includes(id), gone = missed(p);
-  let h = `<div class="hero" style="--tc:${color(p.t)}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
+  let h = `<div class="hero" style="--tc:${color(p.t)}">${logo(p.t, "back")}<div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
   <div class="who"><div class="pic">${esc(p.n.split(" ").map(x => x[0]).slice(0, 2).join(""))}${/^https:\/\/static\.www\.nfl\.com\//.test(p.img) ? `<img src="${esc(p.img)}" alt="">` : ""}</div><div><h1>${esc(p.n)}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div></div>`;
   const msg = note || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
   if (msg) h += `<div class="status">${esc(msg)}</div>`;
