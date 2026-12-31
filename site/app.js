@@ -8,7 +8,9 @@ const BOOK = {dk:"DraftKings", fd:"FanDuel"};
 const $ = id => document.getElementById(id), view = $("view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const abbr = t => t === "LA" ? "LAR" : t, tname = t => (TEAMS[t] || [t])[0], color = t => (TEAMS[t] || [0,"#333333"])[1];
-const logo = (t, cls = "") => TEAMS[t] ? `<i class="lg ${cls}" style="background-color:${color(t)};background-image:url(logos/${t}.png)"></i>` : `<i class="lg ${cls}"></i>`;
+const POP = {ARI:"#ff4766",ATL:"#ff3d4f",BAL:"#a78bff",BUF:"#3f8cff",CAR:"#22b5ff",CHI:"#ff6a1f",CIN:"#ff6a1f",CLE:"#ff6a26",DAL:"#5aa2ff",DEN:"#ff6a26",DET:"#2fa8ff",GB:"#ffc72e",HOU:"#ff3b55",IND:"#4f94ff",JAX:"#18c7d6",KC:"#ff3b52",LA:"#ffcf24",LAC:"#2fb4ff",LV:"#c9d1d6",MIA:"#14d3da",MIN:"#ffc72c",NE:"#ff4459",NO:"#e6c98a",NYG:"#5a8cff",NYJ:"#2fd07f",PHI:"#25d0b4",PIT:"#ffc42e",SEA:"#7ee32d",SF:"#ff4a4a",TB:"#ff4636",TEN:"#5db2ff",WAS:"#ffc02e"};
+const pop = t => POP[t] || "#4f94ff";
+const logo = (t, cls = "") => `<i class="lg ${cls}"${TEAMS[t] ? ` style="--l:url(logos/${t}${cls === "big" ? "-big" : ""}.png);--d:url(logos/${t}${cls === "big" ? "-big" : "-d"}.png)"` : ""}></i>`;
 const fmt = (v, s) => ONE.has(s) ? (Number.isInteger(v) ? v : v.toFixed(v < 1 ? 2 : 1)) : YARDS.has(s) ? Math.round(v) : (Number.isInteger(v) ? v : v.toFixed(1));
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("nfl." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("nfl." + k, JSON.stringify(v)); } catch {} }};
 let D, L = {at: null, lines: {}}, byId = new Map(), loaded = 0, lead = "Rec yards", shown = 40, query = "";
@@ -51,7 +53,7 @@ function row(p, s = mainStat(p), right) {
     const b = bookLines(p, s), l = b.dk || b.fd, m = mine(p, s);
     right = pr ? `${fmt(pr.v, s)}<small>${esc(S[s][0].toLowerCase())}${m != null ? ` · yours ${m}` : l ? ` · line ${l[0]}` : ""}</small>` : `<small>${tag ? "" : "No projection"}</small>`;
   }
-  return `<a class="pl" style="background-image:linear-gradient(90deg,${color(p.t)}2b,transparent 65%)" href="#p-${esc(p.id)}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(abbr(p.t))}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span></span><span class="val">${right}</span></a>`;
+  return `<a class="pl" style="--tc:${color(p.t)};--pop:${pop(p.t)}" href="#p-${esc(p.id)}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="dim">${esc(p.p)} · ${esc(abbr(p.t))}${tag ? ` · <span class="tag">${esc(tag)}</span>` : ""}</span></span><span class="val">${right}</span></a>`;
 }
 function keyPlayers(t, limits) {                             // likely contributors for a team, most involved first
   const out = [];
@@ -62,7 +64,7 @@ function keyPlayers(t, limits) {                             // likely contribut
 function gameCard(g, extra = "") {
   const tm = (t, pts) => `<span class="tm">${logo(t)}${esc(tname(t).split(" ").pop())}${pts != null ? `<small>proj. ${pts}</small>` : ""}</span>`;
   const live = Date.parse(g.at) < Date.now();
-  return `<div class="card"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a>${extra}</div>`;
+  return `<div class="card gm" style="--a:${color(g.away)};--b:${color(g.home)}"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a>${extra}</div>`;
 }
 function freshness() {
   const t = D.through;
@@ -119,7 +121,7 @@ function gameView(id) {
   const lim = [["QB",1],["RB",3],["WR",5],["TE",2],["K",1]], def = [["LB",4],["DB",4],["DL",3]];
   const fav = store.get("teams", []), order = fav.includes(g.home) && !fav.includes(g.away) ? [g.home, g.away] : [g.away, g.home];
   const line = g.spread == null ? "" : `${g.spread === 0 ? "Even game" : `${abbr(g.spread > 0 ? g.home : g.away)} favored by ${Math.abs(g.spread)}`} · total ${g.total}`;
-  return `<div class="hero" style="--tc:${color(order[0])}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button></div><div class="duo">${logo(g.away)}<span>at</span>${logo(g.home)}</div><h1>${esc(tname(g.away).split(" ").pop())} at ${esc(tname(g.home).split(" ").pop())}</h1><p>${when(g.at, {weekday:"long", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}<br>${line}</p></div>` +
+  return `<div class="hero vs" style="--tc:${color(g.away)};--tc2:${color(g.home)};--pop:${pop(order[0])}"><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button></div><div class="duo">${logo(g.away, "big")}<span>at</span>${logo(g.home, "big")}</div><h1>${esc(tname(g.away).split(" ").pop())} at ${esc(tname(g.home).split(" ").pop())}</h1><p>${when(g.at, {weekday:"long", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}<br>${line}</p></div>` +
     order.map(t => `<h2 class="th">${logo(t)}${esc(tname(t))}</h2><div class="card">${keyPlayers(t, lim).map(p => row(p)).join("")}</div><h2>${esc(tname(t).split(" ").pop())} defense</h2><div class="card">${keyPlayers(t, def).map(p => row(p)).join("")}</div>`).join("");
 }
 let stat = {}, src = {};
@@ -127,12 +129,13 @@ function playerView(id) {
   const p = byId.get(id); if (!p) return `<p class="empty">That player isn't in this season's list. <a href="#players">Search again</a></p>`;
   const g = gameOf(p.t), [, note] = injury(p), props = (PROPS[p.g] || []), s = stat[id] && props.includes(stat[id]) ? stat[id] : props[0];
   const saved = store.get("saved", []).includes(id), gone = missed(p);
-  let h = `<div class="hero" style="--tc:${color(p.t)}">${logo(p.t, "back")}<div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
-  <div class="who"><div class="pic">${esc(p.n.split(" ").map(x => x[0]).slice(0, 2).join(""))}${/^https:\/\/static\.www\.nfl\.com\//.test(p.img) ? `<img src="${esc(p.img)}" alt="">` : ""}</div><div><h1>${esc(p.n)}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div></div>`;
+  const [first, ...rest] = p.n.split(" ");
+  let h = `<div class="pg" style="--tc:${color(p.t)};--pop:${pop(p.t)}"><div class="hero me">${logo(p.t, "big")}${/^\d+$/.test(p.img) ? `<img class="cut" src="https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${p.img}.png&w=600&h=436" alt="">` : ""}<div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
+  <div class="who"><h1><small>${esc(first)}</small>${esc(rest.join(" "))}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div>`;
   const msg = note || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
   if (msg) h += `<div class="status">${esc(msg)}</div>`;
   if (s) h += `<div class="chips">${props.map(k => `<button data-stat="${k}" aria-pressed="${k === s}">${S[k][0]}</button>`).join("")}</div>` + propBlock(p, s) + why(p, s);
-  h += seasonBlock(p);
+  h += seasonBlock(p) + `</div>`;
   return h;
 }
 function pick(p, s) {
@@ -147,9 +150,9 @@ function propBlock(p, s) {
   let say = "";
   if (pr && ln != null && !ONE.has(s)) { const d = pr.v - ln, a = Math.abs(d); say = a < .05 ? "Projection matches the line." : `Projection is ${YARDS.has(s) ? a.toFixed(1) : a.toFixed(1)} ${d > 0 ? "above" : "below"} the line.`; }
   const price = c && c !== "me" ? implied(b[c][1]) : null;
-  let h = `<section class="field"><div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div><strong>${ch != null ? pct(ch) : "–"}</strong>Chance of ${s === "td" && ln === .5 ? "a touchdown" : "going over"}</div></div>
+  let h = `<section class="field"><div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div class="ring" style="--p:${ch != null ? Math.round(ch * 100) : 0}"><strong>${ch != null ? pct(ch) : "–"}</strong>Chance of ${s === "td" && ln === .5 ? "a touchdown" : "going over"}</div></div>
   ${say ? `<p class="say">${say}</p>` : ""}${price ? `<p class="say">${BOOK[c]}'s price implies about ${Math.round(price * 100)}%.</p>` : ""}`;
-  if (xs.length) h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map(x => `<div class="${ln != null && x > ln ? "hit" : ""}" style="height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
+  if (xs.length) h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map((x, i) => `<div class="${ln != null && x > ln ? "hit" : ""}" style="--i:${i};height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
   ${ln != null ? `<p class="say">Over ${ln} in ${over(v.slice(-5))} of the last ${Math.min(5, v.length)}, and ${over(v)} of ${v.length} this season.</p>` : ""}`;
   else h += `<p class="say">No games played this season.</p>`;
   h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>`;
@@ -170,14 +173,26 @@ function seasonBlock(p) {
   return `<h2>${D.season} season, ${n} game${n > 1 ? "s" : ""}</h2><div class="card scroll"><table><thead><tr><th>Week</th>${c.map(k => `<th>${label(k)}</th>`).join("")}</tr></thead><tbody>${[...p.log].reverse().map(g => `<tr><th>${g[0]} ${g[2] ? "vs" : "at"} ${esc(abbr(g[1]))}</th>${g.slice(3).map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${c.map(k => `<td>${sum(vals(p, k))}</td>`).join("")}</tr><tr><th>Per game</th>${c.map(k => `<td>${avg(vals(p, k)).toFixed(1)}</td>`).join("")}</tr></tfoot></table></div>`;
 }
 
-let last = "", scrolls = {};
+let last = "", scrolls = {}, bounce = false;
+function countUp() {                                  // roll the big numbers up when a player or stat opens
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  view.querySelectorAll(".trio strong").forEach(el => {
+    const end = el.textContent, m = end.match(/^(\d+(?:\.(\d+))?)(%?)$/); if (!m) return;
+    const t0 = performance.now(), step = t => {
+      const k = Math.min(1, (t - t0) / 600); el.textContent = k < 1 ? (m[1] * (1 - (1 - k) ** 3)).toFixed(m[2]?.length || 0) + m[3] : end;
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
 function render() {
   const h = decodeURIComponent(location.hash.slice(1)) || "games";
   if (last !== h) scrolls[last] = window.scrollY;
   view.innerHTML = h.startsWith("p-") ? playerView(h.slice(2)) : h.startsWith("g-") ? gameView(h.slice(2)) : (V[h] || V.games)();
-  view.querySelectorAll(".pic img").forEach(i => i.onerror = () => i.remove());
+  view.querySelectorAll(".cut").forEach(i => i.onerror = () => i.remove());
   if (h === "players") results();
   document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === h ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  view.classList.toggle("enter", last !== h || bounce); if (last !== h || bounce) countUp(); bounce = false;
   if (last !== h) { window.scrollTo(0, /^[pg]-/.test(h) ? 0 : scrolls[h] || 0); last = h; }
 }
 const keep = f => { const y = scrollY, x = view.querySelector(".chips")?.scrollLeft; f(); render(); scrollTo(0, y); const c = view.querySelector(".chips"); if (c && x) c.scrollLeft = x; };
@@ -185,7 +200,7 @@ const toggle = (k, v) => { const a = store.get(k, []); store.set(k, a.includes(v
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !D) return; const d = b.dataset, id = last.slice(2);
   if (d.team) keep(() => toggle("teams", d.team));
-  else if (d.stat) keep(() => stat[id] = d.stat);
+  else if (d.stat) keep(() => { stat[id] = d.stat; bounce = true; });
   else if (d.src) keep(() => { const s = stat[id] || mainStat(byId.get(id)); src[id + s] = d.src; });
   else if (d.lead) { lead = d.lead; shown = 40; const x = b.parentNode.scrollLeft; results(); view.querySelector(".chips").scrollLeft = x; }
   else if (d.do === "more") { shown += 60; results(); }

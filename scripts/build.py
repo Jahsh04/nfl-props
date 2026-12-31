@@ -122,7 +122,7 @@ def main():
         st = r["status"] if r else "CUT"
         team = r["team"] if r else last["team"]
         rec = {"id":pid,"n":last["name"] if last else r["full_name"],"p":pos,"g":grp,"t":team,
-               "j":(r or {}).get("jersey_number","").split(".")[0],"img":(r or {}).get("headshot_url",""),"st":st,
+               "j":(r or {}).get("jersey_number","").split(".")[0],"img":(r or {}).get("espn_id","").split(".")[0],"st":st,
                "log":[[g["w"],g["opp"],gid.get((g["w"],g["team"]),0)]+[g["v"][I[c]] for c in cols] for g in gl]}
         if pid in inj and any(inj[pid]): rec["inj"] = inj[pid]
         n = nxt.get(team); out_now = st in ("RES","CUT","RET") or inj.get(pid,[""])[0]=="Out"
