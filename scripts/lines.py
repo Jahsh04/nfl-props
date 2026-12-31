@@ -17,14 +17,20 @@ def norm(s):
     s = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", s.replace(".","").replace("'",""))
     return re.sub(r"[^a-z]", "", s)
 
+def short(s):
+    """First initial + last surname, to pair "Cameron Ward" with "Cam Ward"."""
+    w = [x for x in re.split(r"[\s-]+", re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", s.lower())) if norm(x)]
+    return (norm(w[0])[:1], norm(w[-1])) if len(w) > 1 else None
+
 def get(url, headers=None):
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent":"nfl-props", **(headers or {})}), timeout=60) as r:
         return json.load(r)
 
 def parse(events, players):
     """-> {player id: {stat: {book: [line, over price, under price]}}}"""
-    by_team, by_name = {}, {}
+    by_team, by_name, by_short = {}, {}, {}
     for p in players:
+        by_short.setdefault((short(p["n"]), p["t"]), []).append(p["id"])
         by_team[norm(p["n"]), p["t"]] = p["id"]; by_name.setdefault(norm(p["n"]), []).append(p["id"])
     out, missed = {}, set()
     for e in events:
@@ -46,6 +52,9 @@ def parse(events, players):
             who = info[pid]; nm = who.get("name") or f"{who.get('firstName','')} {who.get('lastName','')}"
             ids = by_name.get(norm(nm), [])
             me = by_team.get((norm(nm), abbr.get(who.get("teamID")))) or (ids[0] if len(ids)==1 else None)
+            if not me:
+                near = by_short.get((short(nm), abbr.get(who.get("teamID"))), [])
+                me = near[0] if len(near) == 1 else None
             if not me: missed.add(nm); continue
             for book, b in (o.get("byBookmaker") or {}).items():
                 if book not in BOOKS or not b.get("available", True): continue

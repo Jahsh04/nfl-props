@@ -1,6 +1,7 @@
-:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#101412);--card:light-dark(#fff,#1a201d);--ink:light-dark(#141a17,#f1f4f2);
---dim:light-dark(#59635d,#a3aea8);--rule:light-dark(#dfe0da,#2c3530);--link:light-dark(#0e5c36,#7fd3a5);--field:#0e4429;--field2:#124f31;--flag:#ffd23f;--warn:light-dark(#a33400,#ffb08a);
+:root{color-scheme:light dark;--bg:#f4f3ef;--card:#fff;--ink:#141a17;
+--dim:#59635d;--rule:#dfe0da;--link:#0e5c36;--field:#0e4429;--field2:#124f31;--flag:#ffd23f;--warn:#a33400;
 --num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#101412;--card:#1a201d;--ink:#f1f4f2;--dim:#a3aea8;--rule:#2c3530;--link:#7fd3a5;--warn:#ffb08a}}
 html{font:-apple-system-body;-webkit-text-size-adjust:100%}
 @supports not (font:-apple-system-body){html{font:400 17px/1.4 system-ui,sans-serif}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -20,7 +21,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:
 .btn.plain{background:none;color:var(--link);padding:0 6px}
 .game{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 16px;align-items:center}
 .tm{display:flex;align-items:center;gap:10px;font:700 1.25rem/1.35 var(--num)}.tm i{width:6px;height:1.25rem;border-radius:3px;flex:none}
-.tm small{font:400 .85rem system-ui;color:var(--dim)}
+.tm small{white-space:nowrap;font:400 .85rem system-ui;color:var(--dim)}
 .when{text-align:end;font-size:.85rem;color:var(--dim);grid-row:span 2;white-space:nowrap}.when b{color:var(--ink);font-weight:600;display:block}
 .pl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:10px 16px;min-height:56px;border-top:1px solid var(--rule)}.card>.pl:first-child{border-top:0}
 .pl b{display:block;font-weight:600;overflow-wrap:anywhere}.pl .dim{display:block}
@@ -42,13 +43,13 @@ input[type=search]{width:100%;height:48px;border:1px solid var(--rule);border-ra
 .trio .ln strong{color:var(--flag)}.say{margin:10px 0 0;font-weight:600}
 .plot{position:relative;height:170px;margin-top:22px}.bars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:5px}
 .bars div{flex:1;position:relative;background:rgba(255,255,255,.42);border-radius:4px 4px 0 0;min-height:2px}.bars .hit{background:#fff}.bars .pj{background:none;border:2px dashed #fff;border-bottom:0}
-.bars span{position:absolute;bottom:calc(100% + 2px);inset-inline:-6px;text-align:center;font:600 .9rem/1 var(--num)}
-.fl{position:absolute;inset-inline:-16px;height:3px;background:var(--flag);pointer-events:none}
+.bars span{position:absolute;bottom:calc(100% + 2px);inset-inline:-6px;text-align:center;font:600 .9rem/1 var(--num);z-index:2;text-shadow:0 0 3px var(--field),0 0 3px var(--field),0 0 3px var(--field)}
+.fl{position:absolute;inset-inline:-16px;height:3px;background:var(--flag);pointer-events:none;z-index:1}
 .xs{display:flex;gap:5px;font-size:11px;line-height:1.2;text-align:center;margin-top:5px}.xs span{flex:1;overflow:hidden}
 .src{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:8px;margin:10px 0}
 .src button,.src label{background:var(--card);border-radius:12px;min-height:60px;padding:8px 12px;text-align:start;font-size:.8rem;color:var(--dim);border:2px solid transparent;display:block}
 .src strong{display:block;font:700 1.35rem/1.15 var(--num);color:var(--ink)}.src strong small{font:400 .78rem system-ui;color:var(--dim)}
-.src .on{border-color:var(--ink)}.src input{display:block;width:100%;border:0;background:none;font:700 1.35rem/1.15 var(--num);padding:0;outline:0;color:var(--ink)}.src label:focus-within{border-color:var(--link)}
+.src .wide{grid-column:1/-1}.src .on{border-color:var(--ink)}.src input{display:block;width:100%;border:0;background:none;font:700 1.35rem/1.15 var(--num);padding:0;outline:0;color:var(--ink)}.src label:focus-within{border-color:var(--link)}
 .src input::placeholder{color:var(--dim);font-weight:600}
 dl{margin:0}dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 16px;border-top:1px solid var(--rule)}dl div:first-child{border-top:0}dt{color:var(--dim)}dd{margin:0;font-weight:600;text-align:end;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}

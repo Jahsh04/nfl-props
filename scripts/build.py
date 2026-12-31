@@ -54,6 +54,15 @@ def spread(samples, p, stat):
         out.append(round(c,3)); k += 1
     return out or [0]
 
+def middle(c, stat):
+    """The 50/50 point, which is what a prop line tries to be. An average would sit too
+    high, because a few huge games pull it up."""
+    if stat in YARDS: return c[10]
+    x, prev = -.5, 1.0
+    for k, v in enumerate(c+[0]):
+        if v < .5: return max(0, x+(prev-.5)/(prev-v))
+        x, prev = k+.5, v
+
 def main():
     now = dt.datetime.now(dt.timezone.utc)
     games = fetch("schedules/games.csv", CACHE)
@@ -122,7 +131,7 @@ def main():
             for s in PROJECT[grp]:
                 v = model.project(pid,grp,n["y"],n["w"],n["opp"],s,pts.get((n["y"],n["w"],team)))
                 sp = spread(samples[grp,s], v, s)
-                if sp: pr[s] = {"v":round(v,2 if s in COUNT_TD else 1),"c":sp}
+                if sp: pr[s] = {"v":round(v,2) if s in COUNT_TD else round(middle(sp,s),1),"c":sp}
                 if s in pr: pr[s]["o"] = round(model.opp_factor(n["opp"],grp,n["y"],s),3)
             if pr: rec["pr"] = pr
         out.append(rec)

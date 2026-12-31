@@ -12,3 +12,17 @@ for p in P.values():
         assert 0 <= v["v"] < 700 and v["c"], (p["n"], s)
 assert isinstance(l["lines"], dict)
 print("ok")
+
+# How the projections sit against the books: near 1.00 and near 50% means no built-in tilt.
+import statistics
+by = {}
+for i, l1 in l["lines"].items():
+    for s, b in l1.items():
+        v = P.get(i, {}).get("pr", {}).get(s)
+        if s != "at" and v and s not in ("td","pass_td","int","sack","dint"):
+            ln = (b.get("dk") or b.get("fd"))[0]
+            if ln: by.setdefault(s, []).append(v["v"]/ln)
+for s, r in sorted(by.items()):
+    print(f"{s}: {len(r)} lines, projection/line median {statistics.median(r):.2f}, above the line {sum(x > 1 for x in r)/len(r):.0%}")
+none = [P[i]["n"] for i in l["lines"] if i in P and "pr" not in P[i]]
+print(f"{len(none)} players have a line but no projection: {sorted(none)[:12]}")

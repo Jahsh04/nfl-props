@@ -59,7 +59,7 @@ function keyPlayers(t, limits) {                             // likely contribut
   return out;
 }
 function gameCard(g, extra = "") {
-  const tm = (t, pts) => `<span class="tm"><i style="background:${color(t)}"></i>${esc(tname(t).split(" ").pop())}${pts != null ? `<small>${pts} expected pts</small>` : ""}</span>`;
+  const tm = (t, pts) => `<span class="tm"><i style="background:${color(t)}"></i>${esc(tname(t).split(" ").pop())}${pts != null ? `<small>proj. ${pts}</small>` : ""}</span>`;
   const live = Date.parse(g.at) < Date.now();
   return `<div class="card"><a class="game" href="#g-${esc(g.id)}">${tm(g.away, g.pa)}<span class="when"><b>${when(g.at, {weekday:"short", month:"short", day:"numeric"})}</b>${live ? "Under way" : g.tbd ? "Time to come" : when(g.at, {hour:"numeric", minute:"2-digit"})}</span>${tm(g.home, g.ph)}</a>${extra}</div>`;
 }
@@ -92,7 +92,7 @@ const V = {
   teams() {
     const fav = store.get("teams", []);
     return `<h1>My teams</h1><p class="dim">Games for these teams go first. Saved on this device only.</p><div class="teams">${Object.keys(TEAMS).map(t => `<button data-team="${t}" aria-pressed="${fav.includes(t)}"><i style="background:${color(t)}"></i>${esc(tname(t))}</button>`).join("")}</div>
-    <h2>How the numbers work</h2><div class="card note"><p>Projections use each player's games this season, with recent ones counting more, and adjust for the opponent and how many points the team is expected to score.</p><p>The chance is based on how similar projections turned out in past games. It can't see everything a sportsbook can, such as late injury news, so a big gap from the line is often a reason to look closer, not a sure thing.</p><p class="dim">${esc(freshness())} Stats come from nflverse and lines from SportsGameOdds. Stats update each morning, and Sleeper's lines aren't available for free, so type those in yourself.</p></div>
+    <h2>How the numbers work</h2><div class="card note"><p>Projections use each player's games this season, with recent ones counting more, and adjust for the opponent and how many points the team is expected to score. The projection is the middle outcome: about half of similar players finished above it.</p><p>The chance is based on how similar projections turned out in past games. It can't see everything a sportsbook can, such as late injury news, so a big gap from the line is often a reason to look closer, not a sure thing.</p><p class="dim">${esc(freshness())} Stats come from nflverse and lines from SportsGameOdds. Stats update each morning, and Sleeper's lines aren't available for free, so type those in yourself.</p></div>
     <p class="dim">If betting stops being fun, call or text 1-800-GAMBLER. It's free and confidential.</p>`;
   }
 };
@@ -144,14 +144,14 @@ function propBlock(p, s) {
   const last = p.log.slice(-10), xs = v.slice(-10), max = Math.max(1, ...xs, ln || 0, pr ? pr.v : 0) * 1.15, H = x => Math.max(0, x) / max * 100;
   const over = a => a.filter(x => x > ln).length, ch = pr && ln != null ? chance(pr, s, ln) : null;
   let say = "";
-  if (pr && ln != null && s !== "td") { const d = pr.v - ln, a = Math.abs(d); say = a < .05 ? "Projection matches the line." : `Projection is ${YARDS.has(s) ? a.toFixed(1) : ONE.has(s) ? a.toFixed(2) : a.toFixed(1)} ${d > 0 ? "above" : "below"} the line.`; }
+  if (pr && ln != null && !ONE.has(s)) { const d = pr.v - ln, a = Math.abs(d); say = a < .05 ? "Projection matches the line." : `Projection is ${YARDS.has(s) ? a.toFixed(1) : a.toFixed(1)} ${d > 0 ? "above" : "below"} the line.`; }
   const price = c && c !== "me" ? implied(b[c][1]) : null;
   let h = `<section class="field"><div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div><strong>${ch != null ? pct(ch) : "–"}</strong>Chance of ${s === "td" && ln === .5 ? "a touchdown" : "going over"}</div></div>
   ${say ? `<p class="say">${say}</p>` : ""}${price ? `<p class="say">${BOOK[c]}'s price implies about ${Math.round(price * 100)}%.</p>` : ""}`;
   if (xs.length) h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map(x => `<div class="${ln != null && x > ln ? "hit" : ""}" style="height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
   ${ln != null ? `<p class="say">Over ${ln} in ${over(v.slice(-5))} of the last ${Math.min(5, v.length)}, and ${over(v)} of ${v.length} this season.</p>` : ""}`;
   else h += `<p class="say">No games played this season.</p>`;
-  h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]} <small>${esc([b[k][1] && "over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</small></strong></button>`).join("")}<label class="${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in" autocomplete="off" value="${m ?? ""}"></label></div>`;
+  h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>`;
   return h;
 }
 function why(p, s) {
