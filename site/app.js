@@ -163,7 +163,7 @@ function propBlock(p, s) {
   if (xs.length) h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map((x, i) => `<div class="${ln != null && x > ln ? "hit" : ""}" style="--i:${i};height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
   ${ln != null ? `<p class="say">Over ${ln} in ${over(v.slice(-5))} of the last ${Math.min(5, v.length)}, and ${over(v)} of ${v.length} this season.</p>` : ""}`;
   else h += `<p class="say">No games played this season.</p>`;
-  h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>`;
+  h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>` + pickButtons(p, s, ln, c);
   return h;
 }
 function why(p, s) {
@@ -233,6 +233,7 @@ function render() {
   view.classList.toggle("enter", last !== h || bounce); const opened = last !== h && h.startsWith("p-") && byId.get(h.slice(2));
   if (opened) intro(opened); else if (bounce) countUp(); bounce = false;
   if (last !== h) { window.scrollTo(0, /^[pg]-/.test(h) ? 0 : scrolls[h] || 0); last = h; }
+  slip();
 }
 const keep = f => { const y = scrollY, x = view.querySelector(".chips")?.scrollLeft; f(); render(); scrollTo(0, y); const c = view.querySelector(".chips"); if (c && x) c.scrollLeft = x; };
 const toggle = (k, v) => { const a = store.get(k, []); store.set(k, a.includes(v) ? a.filter(x => x !== v) : [...a, v]); };
@@ -265,8 +266,9 @@ async function load() {
   const fresh = !D || a.built !== D.built || l.at !== L.at; loaded = Date.now(); if (!fresh) return;
   D = a; L = l; byId = new Map(D.players.map(p => [p.id, p])); D.players_by_team = {}; for (const t in TEAMS) D.players_by_team[t] = [];
   for (const p of D.players) (D.players_by_team[p.t] ||= []).push(p);
-  if (document.activeElement?.id !== "mine" && document.activeElement?.id !== "q") { const y = scrollY; render(); scrollTo(0, y); }
+  gradeAll();
+  if (document.activeElement?.tagName !== "INPUT") { const y = scrollY; render(); scrollTo(0, y); }
 }
-load().catch(() => { view.innerHTML = `<p class="empty">Couldn't load the stats. Check your connection, then open the app again.</p>`; });
+addEventListener("DOMContentLoaded", () => load().catch(() => { view.innerHTML = `<p class="empty">Couldn't load the stats. Check your connection, then open the app again.</p>`; }));   // after bets.js is in
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loaded > 15 * 6e4) load().catch(() => {}); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
