@@ -44,5 +44,5 @@ body:has(#slip:not([hidden])) main{padding-bottom:calc(env(safe-area-inset-botto
 .tools{flex-wrap:nowrap}.sel{flex:1 1 0;padding-left:0}.sel>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sel select{width:100%;padding-left:14px;text-overflow:ellipsis}.tgl{flex:none;padding:0 12px}
 .tools{flex-wrap:wrap}.sel{min-width:7.2rem}.sum .trio{grid-template-columns:repeat(3,1fr)}.sum .trio strong{font-size:min(2.1rem,8cqw)}
 /* Our chance beside the sportsbooks' */
-.vs2{display:flex;gap:14px;align-items:center;margin-top:14px;background:#0a0f1d;border-radius:12px;padding:10px 14px;font-size:.88rem;font-weight:600;color:var(--dim)}.vs2 strong{font:800 2rem/1 var(--num);color:#fff}.vs2 b{display:block;color:#fff}
+.vs2{display:flex;gap:14px;align-items:center;margin-top:14px;background:#0a0f1d;border-radius:12px;padding:10px 14px;font-size:.88rem;font-weight:600;color:var(--dim)}.vs2 strong{flex:none;font:800 2rem/1 var(--num);color:#fff}.vs2 b{display:block;color:#fff}
 .ch em{display:block;font:800 1.35rem/1 var(--num);margin-top:6px;color:#fff}.ch em.good{color:#4be08a}.ch em.bad{color:#ff8b7e}
