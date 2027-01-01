@@ -19,6 +19,10 @@ const when = (iso, o) => new Date(iso).toLocaleString([], o);
 const gameOf = t => D.slate.find(g => (g.home === t || g.away === t));
 const col = (p, s) => { const i = (D.cols[p.g] || []).indexOf(s); return i < 0 ? -1 : i + 3; };
 const vals = (p, s) => { const i = col(p, s); return i < 0 ? [] : p.log.map(g => g[i]); };
+const QB_MIN = 10;                                     // quarterbacks: a game with fewer throws was relief work or an early exit
+const real = p => { const i = p.g === "QB" ? col(p, "att") : -1, a = i < 0 ? p.log : p.log.filter(g => g[i] >= QB_MIN); return a.length ? a : p.log; };
+const form = (p, s) => { const i = col(p, s); return i < 0 ? [] : real(p).map(g => g[i]); };   // games worth judging a prop on
+const starts = p => p.g !== "QB" || (D.players_by_team[p.t].some(q => q.g === "QB" && L.lines[q.id]?.pass_yds) ? !!L.lines[p.id]?.pass_yds : !!p.qb1);   // sportsbooks know a change of starter first
 const sum = a => a.reduce((x, y) => x + y, 0), avg = a => a.length ? sum(a) / a.length : 0;
 const mainStat = p => (PROPS[p.g] || [])[0];
 const bookLines = (p, s) => { const l = L.lines[p.id]; return l && l[s] && (!l.at || Date.parse(l.at) > Date.now() - 4 * 36e5) ? l[s] : {}; };
@@ -66,7 +70,7 @@ const rail = ps => ps.length ? `<div class="rail">${ps.map(photoCard).join("")}<
 function keyPlayers(t, limits) {                             // likely contributors for a team, most involved first
   const out = [];
   for (const [g, n] of limits) out.push(...D.players_by_team[t].filter(p => p.g === g && p.pr?.[mainStat(p)] && +fmt(p.pr[mainStat(p)].v, mainStat(p)) > 0)
-    .map(p => [p, p.pr[mainStat(p)].v * .5 ** missed(p) * (L.lines[p.id] ? 4 : 1)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]));
+    .map(p => [p, p.pr[mainStat(p)].v * .5 ** missed(p) * (L.lines[p.id] ? 4 : 1) * (starts(p) ? 1 : .05)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]));
   return out;
 }
 function gameCard(g) {
@@ -122,7 +126,7 @@ function results() {
     if (!list.length) h = `<p class="empty">No player matches “${esc(query)}”.</p>`;
   } else {
     const s = LEAD[lead], o = {sort: "total", fav: false, ...store.get("playf", {})}, fav = store.get("teams", []);
-    const by = {total: p => sum(vals(p, s)), avg: p => avg(vals(p, s)), proj: p => p.pr?.[s]?.v ?? 0}, val = by[o.sort] || by.total;
+    const by = {total: p => sum(vals(p, s)), avg: p => avg(vals(p, s)), proj: p => starts(p) ? p.pr?.[s]?.v ?? 0 : 0}, val = by[o.sort] || by.total;
     h = `<div class="chips">${Object.keys(LEAD).map(k => `<button data-lead="${k}" aria-pressed="${k === lead}">${k}</button>`).join("")}</div><div class="tools">${select("playf.sort", o.sort, [["total", "Season total"], ["avg", "Per game"], ["proj", "Next projection"], ["name", "Player name"]], "Sort")}${fav.length ? toggleBtn("playf.fav", o.fav, "My teams") : ""}</div>`;
     const most = Math.max(0, ...D.players.map(p => p.log.length)), only = o.fav && fav.length;
     list = D.players.filter(p => col(p, s) > 0 && (!only || fav.includes(p.t)) && val(p) > 0 && (o.sort !== "avg" || p.log.length >= most / 3));   // one big game shouldn't top the per-game list
@@ -150,7 +154,7 @@ function playerView(id) {
   const [first, rest] = names(p);
   let h = `<div class="pg" style="--tc:${color(p.t)};--pop:${pop(p.t)}"><div class="hero me"><div class="mv l1">${logo(p.t, "big")}</div><div class="mv l2">${face(p, 600)}</div><div class="bar"><button data-do="back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Back</button><button data-do="save" data-id="${esc(id)}" aria-pressed="${saved}" aria-label="Save player"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.800z"/></svg></button></div>
   <div class="who"><h1 style="--n:${longest(rest)}"><small>${esc(first)}</small>${esc(rest)}</h1><p>${esc(p.p)}${p.j ? " · #" + esc(p.j) : ""} · ${esc(tname(p.t))}</p><p>${g ? `${g.home === p.t ? "vs" : "at"} ${esc(abbr(g.home === p.t ? g.away : g.home))} · ${when(g.at, {weekday:"short", month:"short", day:"numeric", ...(g.tbd ? {} : {hour:"numeric", minute:"2-digit"})})}` : "No game scheduled"}</p></div></div>`;
-  const msg = note || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
+  const msg = note || (p.pr && !starts(p) ? "Not expected to start. The projection is for if he does." : "") || (p.pr && gone > 0 && p.log.length ? `Last played in week ${p.log.at(-1)[0]}. The projection assumes a normal role.` : "");
   if (msg) h += `<div class="status">${esc(msg)}</div>`;
   if (s) h += `<div class="chips">${props.map(k => `<button data-stat="${k}" aria-pressed="${k === s}">${S[k][0]}</button>`).join("")}</div>` + propBlock(p, s) + why(p, s);
   h += seasonBlock(p) + `</div>`;
@@ -163,24 +167,24 @@ function pick(p, s) {
 }
 const sideOf = {};                                    // More or Less, remembered per stat while the app is open
 function propBlock(p, s) {
-  const pr = p.pr?.[s], v = vals(p, s), {b, m, c, line} = pick(p, s), ln = line ?? (s === "td" ? .5 : null), sd = sideOf[p.id + s] || "more", less = sd === "less";
-  const last = p.log.slice(-10), xs = v.slice(-10), max = Math.max(1, ...xs, ln || 0, pr ? pr.v : 0) * 1.15, H = x => Math.max(0, x) / max * 100;
+  const pr = p.pr?.[s], v = form(p, s), {b, m, c, line} = pick(p, s), ln = line ?? (s === "td" ? .5 : null), sd = sideOf[p.id + s] || "more", less = sd === "less";
+  const short = p.log.length - real(p).length, last = real(p).slice(-10), xs = v.slice(-10), max = Math.max(1, ...xs, ln || 0, pr ? pr.v : 0) * 1.15, H = x => Math.max(0, x) / max * 100;
   const hit = x => less ? x < ln : x > ln, over = pr && ln != null ? modelOver(pr, s, ln) : null, ch = over == null ? null : less ? 1 - over : over;
   let say = "";
   if (pr && ln != null && !ONE.has(s)) { const d = pr.v - ln, x = Math.abs(d); say = x < .05 ? "Projection matches the line." : `Projection is ${x.toFixed(1)} ${d > 0 ? "above" : "below"} the line, which leans ${d > 0 ? "More" : "Less"}.`; }
   const bk = bookOver(p, s), same = bk && bk.line === ln, raw = c && c !== "me" && !less ? implied(b[c][1]) : null, price = same ? (less ? 1 - bk.p : bk.p) : raw;
   let h = `<section class="field">${ln != null ? `<div class="seg" role="group" aria-label="Which side">${["more", "less"].map(x => `<button data-look="${x}" aria-pressed="${sd === x}">${SIDE[x]}</button>`).join("")}</div>` : ""}<div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div class="ring"><strong>${ch == null ? "–" : less && ch > .03 && ch < .97 ? 100 - Math.round(over * 100) + "%" : pct(ch)}</strong>Our chance of ${s === "td" && ln === .5 ? (less ? "no touchdown" : "a touchdown") : less ? "going under" : "going over"}</div></div>
-  ${say ? `<p class="say">${say}</p>` : ""}${price ? `<p class="say">${same ? "Sportsbook prices say" : `${BOOK[c]}${c === "dk" ? "'" : "'s"} price implies`} about ${Math.round(price * 100)}%.</p>` : ""}`;
+  ${price ? `<div class="vs2"><strong>${Math.round(price * 100)}%</strong><span><b>${same ? "The sportsbooks' chance" : `${BOOK[c]}${c === "dk" ? "'" : "'s"} chance`}</b>${YARDS.has(s) && Math.abs(price - .5) < .04 ? "They pick yardage lines close to a coin flip, so about 50% is normal." : ""}</span></div>` : ""}${say ? `<p class="say">${say}</p>` : ""}`;
   if (xs.length) {
     const all = record(v, ln, sd), five = record(v.slice(-5), ln, sd), ties = v.length - all[1];
     h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map((x, i) => `<div class="${ln != null && hit(x) ? "hit" : ""}" style="--i:${i};height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
-  ${ln != null ? `<p class="say">${less ? "Under" : "Over"} ${ln} in ${five[0]} of the last ${five[1]}, and ${all[0]} of ${all[1]} this season.${ties ? ` ${ties} tie${ties > 1 ? "s" : ""} left out.` : ""}</p>` : ""}`;
+  ${ln != null ? `<p class="say">${less ? "Under" : "Over"} ${ln} in ${five[0]} of the last ${five[1]}, and ${all[0]} of ${all[1]} this season.${ties ? ` ${ties} tie${ties > 1 ? "s" : ""} left out.` : ""}</p>` : ""}${short ? `<p class="dim">Leaves out ${short} game${short > 1 ? "s" : ""} with fewer than ${QB_MIN} passes, like coming off the bench.</p>` : ""}`;
   } else h += `<p class="say">No games played this season.</p>`;
   h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>` + pickButton(p, s, ln, c, sd);
   return h;
 }
 function why(p, s) {
-  const v = vals(p, s), pr = p.pr?.[s]; if (!v.length) return "";
+  const v = form(p, s), pr = p.pr?.[s]; if (!v.length) return "";
   const f = x => fmt(x, YARDS.has(s) ? "rec" : s), n = D.next[p.t];
   const d = pr ? Math.round((pr.o - 1) * 100) : 0, rows = [["Season average", f(avg(v))], ["Last 3 games", f(avg(v.slice(-3)))], ["Season high", Math.max(...v)]];
   if (pr && n) rows.push([`${abbr(n.opp)} defense effect`, d ? `${d > 0 ? "+" : "−"}${Math.abs(d)}%` : "None"]);

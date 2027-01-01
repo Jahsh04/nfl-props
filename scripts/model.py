@@ -21,7 +21,9 @@ PROJECT = {"QB":["pass_yds","pass_td","cmp","att","int","rush_yds","car","td"],
 COUNT_TD = {"td","pass_td","int","sack","dint"}   # rare events
 
 # Chosen by scripts/backtest.py on the 2025 season, then checked on 2026.
-PARAMS = {"half":5.0, "gap":0.35, "k":3.0, "k_td":4.0, "opp_k":8.0, "opp_w":0.6, "env":0.35}
+PARAMS = {"half":5.0, "gap":0.35, "k":3.0, "k_td":4.0, "opp_k":8.0, "opp_w":0.6, "env":0.35, "qb_prior":2.0}
+QB_MIN_ATT = 10      # fewer throws than this is a relief appearance or an early exit, which says nothing about a start
+QB_THROW = {"pass_yds","pass_td","cmp","att","int"}
 
 def fetch(path, cache=None):
     if cache:
@@ -93,11 +95,13 @@ class Model:
         self.pos_sum = defaultdict(lambda:[0.0]*len(STATS)); self.pos_n = defaultdict(int)
         self.allowed = defaultdict(lambda:[0.0]*len(STATS)) # (defence, group, year) -> totals
         self.dgames = defaultdict(set); self.lg = defaultdict(lambda:[0.0]*len(STATS)); self.lgames = defaultdict(set)
+        self.qb_games = []                                  # recent games by quarterbacks in a real role
     def add(self, games):
         for g in games:
             grp = GROUPS.get(g["pos"])
             self.hist[g["id"]].append((g["y"], g["w"], g["v"]))
             if not grp: continue
+            if grp == "QB" and g["v"][I["att"]] >= QB_MIN_ATT: self.qb_games.append(g["v"])
             a, l, s = self.allowed[g["opp"],grp,g["y"]], self.lg[grp,g["y"]], self.pos_sum[grp]
             for i, x in enumerate(g["v"]): a[i]+=x; l[i]+=x; s[i]+=x
             self.pos_n[grp]+=1
@@ -109,8 +113,12 @@ class Model:
         k = self.p["opp_k"]
         r = (self.allowed[opp,grp,y][I[stat]] + k*avg)/(n+k)/avg
         return r**self.p["opp_w"]
+    def past(self, pid, grp):
+        """Games that say something about the next one. Quarterbacks are projected as the starter."""
+        h = self.hist.get(pid, [])
+        return [g for g in h if g[2][I["att"]] >= QB_MIN_ATT] if grp == "QB" else h
     def project(self, pid, grp, y, w, opp, stat, pts=None):
-        h = self.hist.get(pid)
+        h = self.past(pid, grp)
         if not h: return None
         i, p = I[stat], self.p
         num_, den, last = 0.0, 0.0, None
@@ -125,6 +133,9 @@ class Model:
             ws = [p["gap"]**(y-gy) for gy,_,_ in h]
             base, k = sum(a*v[i] for a,(_,_,v) in zip(ws,h))/sum(ws), p["k"]
         m = (num_ + k*base)/(den + k)
+        if grp == "QB" and stat in QB_THROW:            # a few starts say little, so lean on a typical starter until there are more
+            have, q, recent = sum(p["gap"]**(y-gy) for gy,_,_ in h), p["qb_prior"], self.qb_games[-400:]
+            m = (m*have + q*sum(v[i] for v in recent)/len(recent))/(have + q)
         m *= self.opp_factor(opp, grp, y, stat)
         if pts and stat in ("td","pass_td","pass_yds","rec_yds","kpts","xpm"):
             m *= (pts/22.5)**(p["env"]*(2 if stat in("td","pass_td","xpm") else .5))

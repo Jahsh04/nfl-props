@@ -19,7 +19,11 @@ def kickoff(g):
     d = dt.datetime.fromisoformat(g["gameday"]+"T"+(g["gametime"] or "13:00"))
     return d.replace(tzinfo=ET).astimezone(dt.timezone.utc)
 
-def walk(years, seasons, pts, first):
+def starters(games):
+    """(year, week, team) -> the quarterback who started. Upcoming games repeat the last starter."""
+    return {(int(g["season"]),int(g["week"]),g[s+"_team"]): g.get(s+"_qb_id","") for g in games for s in ("home","away")}
+
+def walk(years, seasons, pts, first, qb):
     """Replay past weeks: what the model would have said beforehand vs. what happened."""
     m, seen = Model(), defaultdict(list)
     for y in years:
@@ -29,7 +33,8 @@ def walk(years, seasons, pts, first):
             if y >= first:
                 for g in by[w]:
                     grp = GROUPS.get(g["pos"])
-                    if len(m.hist.get(g["id"],())) < 3: continue
+                    if grp == "QB" and qb.get((y,w,g["team"])) != g["id"]: continue   # judge quarterbacks on their starts
+                    if len(m.past(g["id"],grp)) < (1 if grp == "QB" else 3): continue
                     for s in PROJECT.get(grp,()):
                         p = m.project(g["id"],grp,y,w,g["opp"],s,pts.get((y,w,g["team"])))
                         if p: seen[grp,s].append((p, g["v"][I[s]], y))
@@ -76,8 +81,8 @@ def main():
         if s: seasons[y] = s
         if season and y == season-2: break
     if not season or len(seasons[season]) < 200: sys.exit("No player stats available; leaving the current site as it is.")
-    years = sorted(y for y in seasons if y >= season-2); pts = implied(games)
-    model, samples = walk(years, seasons, pts, first=max(years[0], season-1))
+    years = sorted(y for y in seasons if y >= season-2); pts = implied(games); qb = starters(games)
+    model, samples = walk(years, seasons, pts, first=max(years[0], season-1), qb=qb)
 
     upcoming = [g for g in games if g["result"] in ("","NA") and kickoff(g) > now-dt.timedelta(hours=5)]
     upcoming.sort(key=kickoff)
@@ -126,7 +131,7 @@ def main():
                "log":[[g["w"],g["opp"],gid.get((g["w"],g["team"]),0)]+[g["v"][I[c]] for c in cols] for g in gl]}
         if pid in inj and any(inj[pid]): rec["inj"] = inj[pid]
         n = nxt.get(team); out_now = st in ("RES","CUT","RET") or inj.get(pid,[""])[0]=="Out"
-        if n and not out_now and len(model.hist.get(pid,())) >= 2 and grp in PROJECT:
+        if n and not out_now and grp in PROJECT and len(model.past(pid,grp)) >= (1 if grp == "QB" else 2):
             pr = {}
             for s in PROJECT[grp]:
                 v = model.project(pid,grp,n["y"],n["w"],n["opp"],s,pts.get((n["y"],n["w"],team)))
@@ -134,6 +139,7 @@ def main():
                 if sp: pr[s] = {"v":round(v,2) if s in COUNT_TD else round(middle(sp,s),1),"c":sp}
                 if s in pr: pr[s]["o"] = round(model.opp_factor(n["opp"],grp,n["y"],s),3)
             if pr: rec["pr"] = pr
+            if pr and grp == "QB" and qb.get((n["y"],n["w"],team)) == pid: rec["qb1"] = 1
         out.append(rec)
     out.sort(key=lambda p:p["n"])
     done = [g for g in games if int(g["season"])==season and g["result"] not in ("","NA")]

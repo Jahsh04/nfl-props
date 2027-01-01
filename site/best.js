@@ -34,13 +34,13 @@ function bestList() {
       if (s === "at" || !S[s]) continue;
       const b = bookOver(p, s); if (!b) continue;
       const pr = p.pr?.[s], m = mine(p, s), line = m != null && (pr || m === b.line) ? m : b.line, o = overChance(p, s, line), side = o >= .5 ? "more" : "less";   // chance, side and reason all belong to the line shown
-      out.push({p, s, g, side, line, book: b.line, ch: Math.max(o, 1 - o), n: b.n, agree: pr ? (modelOver(pr, s, line) >= .5) === (side === "more") : null});
+      out.push({p, s, g, side, line, book: b.line, ch: Math.max(o, 1 - o), n: b.n, our: pr ? side === "more" ? modelOver(pr, s, line) : 1 - modelOver(pr, s, line) : null, agree: pr ? (modelOver(pr, s, line) >= .5) === (side === "more") : null});
     }
   }
   return out;
 }
 function reason({p, s, side, line, n}) {
-  const v = vals(p, s), [k, all] = record(v, line, side), [k5, n5] = record(v.slice(-5), line, side), o = (p.pr?.[s]?.o ?? 1) - 1, dir = side === "more" ? 1 : -1, W = side === "more" ? "Over" : "Under";
+  const v = form(p, s), [k, all] = record(v, line, side), [k5, n5] = record(v.slice(-5), line, side), o = (p.pr?.[s]?.o ?? 1) - 1, dir = side === "more" ? 1 : -1, W = side === "more" ? "Over" : "Under";
   if (all >= 4 && k / all >= .55) return `${W} ${line} in ${k} of ${all} games this season.`;
   if (n5 === 5 && k5 >= 4) return `${W} ${line} in ${k5} of the last 5 games.`;
   if (o * dir > .04) return `${abbr(D.next[p.t].opp)} usually gives up ${dir > 0 ? "more" : "less"} than most teams.`;
@@ -49,9 +49,9 @@ function reason({p, s, side, line, n}) {
 const BF = () => ({stat: "all", sort: "best", fav: false, agree: false, ...store.get("bestf", {})});
 let bestShown = 25;
 function bestRow(x, picks) {
-  const {p, s, side, line, book, agree, ch} = x, on = picks.some(k => k.id === p.id && k.s === s && k.side === side), pr = p.pr?.[s], d = doubt(p);
+  const {p, s, side, line, book, agree, ch, our} = x, on = picks.some(k => k.id === p.id && k.s === s && k.side === side), pr = p.pr?.[s], d = doubt(p);
   const better = line !== book ? (line < book) === (side === "more") : null;
-  return `<div class="bp" style="--pop:${pop(p.t)}"><a href="#p-${esc(p.id)}" data-open="${esc(p.id)}" data-st="${s}" data-sd="${side}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="what">${than(side, line)} ${esc(S[s][1])}</span></span><span class="ch"><strong>${pct(ch)}</strong>chance</span></a>
+  return `<div class="bp" style="--pop:${pop(p.t)}"><a href="#p-${esc(p.id)}" data-open="${esc(p.id)}" data-st="${s}" data-sd="${side}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="what">${than(side, line)} ${esc(S[s][1])}</span></span><span class="ch"><strong>${pct(ch)}</strong>sportsbooks${our == null ? "" : `<em class="${our >= .55 ? "good" : our <= .45 ? "bad" : ""}">${pct(our)}</em>our app`}</span></a>
     <div class="because"><span>${d ? `<em class="tag">${esc(d)}.</em> ` : ""}${esc(reason(x))} ${agree == null ? "" : agree ? `Our projection agrees (${fmt(pr.v, s)}).` : `Our projection leans the other way (${fmt(pr.v, s)}).`}${better == null ? "" : ` Sleeper's line ${better ? "helps" : "hurts"} this pick. Sportsbooks have ${book}.`}</span><button data-add="${esc(p.id)}" data-st="${s}" data-sd="${side}" data-line="${line}" aria-pressed="${on}" aria-label="${on ? "Take off" : "Add"} ${esc(p.n)}, ${than(side, line)} ${esc(S[s][1])}">${on ? "✓" : "+"}</button></div></div>`;
 }
 const select = (key, val, opts, label) => `<label class="sel"><span>${label}</span><select data-set="${key}">${opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
@@ -63,11 +63,12 @@ V.best = () => {
   const stats = Object.keys(S).filter(s => all.some(x => x.s === s));
   if (!fav.length) f.fav = false; if (f.stat !== "all" && !stats.includes(f.stat)) f.stat = "all";   // never stay stuck on a filter that is no longer on screen
   let a = all.filter(x => (f.stat === "all" || x.s === f.stat) && (!f.fav || fav.includes(x.p.t)) && (!f.agree || x.agree));
-  const by = {best: (x, y) => y.ch - x.ch, time: (x, y) => Date.parse(x.g.at) - Date.parse(y.g.at) || y.ch - x.ch, name: (x, y) => x.p.n.localeCompare(y.p.n) || y.ch - x.ch};
+  const by = {best: (x, y) => Math.round(y.ch * 100) - Math.round(x.ch * 100) || (y.our ?? 0) - (x.our ?? 0), both: (x, y) => Math.min(y.ch, y.our ?? 0) - Math.min(x.ch, x.our ?? 0), time: (x, y) => Date.parse(x.g.at) - Date.parse(y.g.at) || y.ch - x.ch, name: (x, y) => x.p.n.localeCompare(y.p.n) || y.ch - x.ch};
   a.sort(by[f.sort] || by.best);
   h += `<p class="dim">Strongest first, from DraftKings and FanDuel prices. ${L.at ? `Lines from ${when(L.at, {weekday: "short", hour: "numeric", minute: "2-digit"})}.` : ""}</p>
   <div class="chips"><button data-best="all" aria-pressed="${f.stat === "all"}">All</button>${stats.map(s => `<button data-best="${s}" aria-pressed="${f.stat === s}">${S[s][0]}</button>`).join("")}</div>
-  <div class="tools">${select("bestf.sort", f.sort, [["best", "Strongest"], ["time", "Game time"], ["name", "Player name"]], "Sort")}${fav.length ? toggleBtn("bestf.fav", f.fav, "My teams") : ""}${toggleBtn("bestf.agree", f.agree, "App agrees")}</div>`;
+  <div class="tools">${select("bestf.sort", f.sort, [["best", "Strongest"], ["both", "Both agree most"], ["time", "Game time"], ["name", "Player name"]], "Sort")}${fav.length ? toggleBtn("bestf.fav", f.fav, "My teams") : ""}${toggleBtn("bestf.agree", f.agree, "App agrees")}</div>`;
+  if (YARDS.has(f.stat)) h += `<p class="dim">Sportsbooks pick yardage lines that are close to a coin flip, so theirs all sit near 50%. That's normal. Our app's number shows where we see it differently.</p>`;
   if (!a.length) return h + `<p class="empty">Nothing matches. Turn off a filter to see more.</p>`;
   const show = a.slice(0, bestShown), list = x => `<div class="card">${x.map(y => bestRow(y, picks)).join("")}</div>`;
   if (f.sort === "best") { const good = show.filter(x => x.ch >= .58), rest = show.filter(x => x.ch < .58); h += (good.length ? `<h2>Looks good</h2>` + list(good) : "") + (rest.length ? `<h2>Closer to a coin flip</h2>` + list(rest) : ""); }
