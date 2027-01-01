@@ -15,7 +15,7 @@ body:has(#slip:not([hidden])) main{padding-bottom:calc(env(safe-area-inset-botto
 .won .top,.pos strong,.res.win{color:#4be08a}.lost .top,.neg strong,.res.loss{color:#ff8b7e}.check .top,.res.check{color:#ffd166}
 .res{text-align:end;font-weight:700;font-size:.86rem;max-width:6.5rem}.res strong{display:block;font:800 1.6rem/1 var(--num)}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 14px;border-top:1px solid #ffffff0d}.foot .dim{font-weight:600}.foot>span:last-child{flex:none}.foot button{min-height:44px;padding:0 8px;color:var(--link);font-weight:700}
-.sum .big{font-weight:700;margin-bottom:14px}.sum .big strong{display:block;font:800 4.2rem/1 var(--num)}.sum .trio div:first-child strong{color:#fff}.sum .trio .pos strong{color:#4be08a}.sum .trio strong{font-size:2.2rem}
+.sum .big{font-weight:700;margin-bottom:14px}.sum .big strong{display:block;font:800 min(4.2rem,19cqw)/1 var(--num);white-space:nowrap}.sum .trio div:first-child strong{color:#fff}.sum .trio div.pos strong{color:#4be08a}.sum .trio strong{font-size:2.2rem}
 .note label input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.note label:focus-within{outline:3px solid var(--link)}
 /* Player page: which side, and one button to add it */
 .seg small{display:block;font:600 .8rem/1.3 system-ui;color:var(--dim)}

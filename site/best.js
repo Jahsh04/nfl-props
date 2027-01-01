@@ -33,8 +33,8 @@ function bestList() {
     for (const s in L.lines[id]) {
       if (s === "at" || !S[s]) continue;
       const b = bookOver(p, s); if (!b) continue;
-      const side = b.p >= .5 ? "more" : "less", pr = p.pr?.[s], m = mine(p, s);
-      out.push({p, s, g, side, line: b.line, ch: Math.max(b.p, 1 - b.p), n: b.n, m, agree: pr ? (modelOver(pr, s, b.line) >= .5) === (side === "more") : null});
+      const pr = p.pr?.[s], m = mine(p, s), line = m != null && (pr || m === b.line) ? m : b.line, o = overChance(p, s, line), side = o >= .5 ? "more" : "less";   // chance, side and reason all belong to the line shown
+      out.push({p, s, g, side, line, book: b.line, ch: Math.max(o, 1 - o), n: b.n, agree: pr ? (modelOver(pr, s, line) >= .5) === (side === "more") : null});
     }
   }
   return out;
@@ -49,10 +49,10 @@ function reason({p, s, side, line, n}) {
 const BF = () => ({stat: "all", sort: "best", fav: false, agree: false, ...store.get("bestf", {})});
 let bestShown = 25;
 function bestRow(x, picks) {
-  const {p, s, side, line, m, agree, ch} = x, on = picks.some(k => k.id === p.id && k.s === s && k.side === side), pr = p.pr?.[s], use = m ?? line, d = doubt(p);
-  const better = m != null && m !== line ? (m < line) === (side === "more") : null;
-  return `<div class="bp" style="--pop:${pop(p.t)}"><a href="#p-${esc(p.id)}" data-open="${esc(p.id)}" data-st="${s}" data-sd="${side}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="what">${than(side, use)} ${esc(S[s][1])}</span></span><span class="ch"><strong>${pct(ch)}</strong>chance</span></a>
-    <div class="because"><span>${d ? `<em class="tag">${esc(d)}.</em> ` : ""}${esc(reason(x))} ${agree == null ? "" : agree ? `Our projection agrees (${fmt(pr.v, s)}).` : `Our projection leans the other way (${fmt(pr.v, s)}).`}${better == null ? "" : ` Sleeper's line ${better ? "helps" : "hurts"} this pick. Sportsbooks have ${line}.`}</span><button data-add="${esc(p.id)}" data-st="${s}" data-sd="${side}" data-line="${use}" aria-pressed="${on}" aria-label="${on ? "Take off" : "Add"} ${esc(p.n)}, ${than(side, use)} ${esc(S[s][1])}">${on ? "✓" : "+"}</button></div></div>`;
+  const {p, s, side, line, book, agree, ch} = x, on = picks.some(k => k.id === p.id && k.s === s && k.side === side), pr = p.pr?.[s], d = doubt(p);
+  const better = line !== book ? (line < book) === (side === "more") : null;
+  return `<div class="bp" style="--pop:${pop(p.t)}"><a href="#p-${esc(p.id)}" data-open="${esc(p.id)}" data-st="${s}" data-sd="${side}">${logo(p.t)}<span><b>${esc(p.n)}</b><span class="what">${than(side, line)} ${esc(S[s][1])}</span></span><span class="ch"><strong>${pct(ch)}</strong>chance</span></a>
+    <div class="because"><span>${d ? `<em class="tag">${esc(d)}.</em> ` : ""}${esc(reason(x))} ${agree == null ? "" : agree ? `Our projection agrees (${fmt(pr.v, s)}).` : `Our projection leans the other way (${fmt(pr.v, s)}).`}${better == null ? "" : ` Sleeper's line ${better ? "helps" : "hurts"} this pick. Sportsbooks have ${book}.`}</span><button data-add="${esc(p.id)}" data-st="${s}" data-sd="${side}" data-line="${line}" aria-pressed="${on}" aria-label="${on ? "Take off" : "Add"} ${esc(p.n)}, ${than(side, line)} ${esc(S[s][1])}">${on ? "✓" : "+"}</button></div></div>`;
 }
 const select = (key, val, opts, label) => `<label class="sel"><span>${label}</span><select data-set="${key}">${opts.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
 const toggleBtn = (key, on, t) => `<button class="tgl" data-flip="${key}" aria-pressed="${!!on}">${t}</button>`;
@@ -61,6 +61,7 @@ V.best = () => {
   let h = `<h1>Best picks</h1>`;
   if (!all.length) return h + `<div class="card note"><b>No fresh lines right now</b>${D.slate.some(g => Date.parse(g.at) > Date.now()) ? "Sportsbooks may not have posted them yet. The app checks three times a day, so look again in a few hours." : "There are no games left to bet on right now."}<div class="row"><a class="btn go" href="#players">Look up a player</a></div></div>`;
   const stats = Object.keys(S).filter(s => all.some(x => x.s === s));
+  if (!fav.length) f.fav = false; if (f.stat !== "all" && !stats.includes(f.stat)) f.stat = "all";   // never stay stuck on a filter that is no longer on screen
   let a = all.filter(x => (f.stat === "all" || x.s === f.stat) && (!f.fav || fav.includes(x.p.t)) && (!f.agree || x.agree));
   const by = {best: (x, y) => y.ch - x.ch, time: (x, y) => Date.parse(x.g.at) - Date.parse(y.g.at) || y.ch - x.ch, name: (x, y) => x.p.n.localeCompare(y.p.n) || y.ch - x.ch};
   a.sort(by[f.sort] || by.best);
