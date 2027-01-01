@@ -187,6 +187,7 @@ function why(p, s) {
   const v = form(p, s), pr = p.pr?.[s]; if (!v.length) return "";
   const f = x => fmt(x, YARDS.has(s) ? "rec" : s), n = D.next[p.t];
   const d = pr ? Math.round((pr.o - 1) * 100) : 0, rows = [["Season average", f(avg(v))], ["Last 3 games", f(avg(v.slice(-3)))], ["Season high", Math.max(...v)]];
+  if (p.rc) rows.push(["Playing time, last 2 games", p.rc > 0 ? "Way up" : "Way down"]);
   if (pr && n) rows.push([`${abbr(n.opp)} defense effect`, d ? `${d > 0 ? "+" : "−"}${Math.abs(d)}%` : "None"]);
   return `<h2>Behind the number</h2><dl class="card">${rows.map(r => `<div><dt>${esc(r[0])}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`;
 }

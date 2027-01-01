@@ -1,5 +1,5 @@
 """Stats loading and the projection model. Standard library only."""
-import csv, io, math, os, urllib.request, urllib.error
+import csv, io, math, os, statistics, urllib.request, urllib.error
 from collections import defaultdict
 
 BASE = "https://github.com/nflverse/nflverse-data/releases/download"
@@ -21,7 +21,7 @@ PROJECT = {"QB":["pass_yds","pass_td","cmp","att","int","rush_yds","car","td"],
 COUNT_TD = {"td","pass_td","int","sack","dint"}   # rare events
 
 # Chosen by scripts/backtest.py on the 2025 season, then checked on 2026.
-PARAMS = {"half":5.0, "gap":0.35, "k":3.0, "k_td":4.0, "opp_k":8.0, "opp_w":0.6, "env":0.35, "qb_prior":2.0}
+PARAMS = {"half":5.0, "gap":0.35, "k":3.0, "k_td":4.0, "opp_k":8.0, "opp_w":0.6, "env":0.35, "qb_prior":2.0, "qb_prior_run":1.0, "role_up":0.4, "role_down":0.6}
 QB_MIN_ATT = 10      # fewer throws than this is a relief appearance or an early exit, which says nothing about a start
 QB_THROW = {"pass_yds","pass_td","cmp","att","int"}
 
@@ -67,6 +67,7 @@ def load_season(year, cache=None):
         seen.add((r["player_id"], int(r["week"])))
     ids = {r["pfr_id"]: r for r in roster if r.get("pfr_id") and r.get("gsis_id")}
     weeks = {g["w"] for g in out}
+    share = {(ids[s["pfr_player_id"]]["gsis_id"], int(s["week"])): num(s["offense_pct"]) for s in snaps if s["pfr_player_id"] in ids}
     for s in snaps:
         r = ids.get(s["pfr_player_id"])
         if not r or int(s["week"]) not in weeks or (r["gsis_id"], int(s["week"])) in seen: continue
@@ -74,6 +75,7 @@ def load_season(year, cache=None):
         seen.add((r["gsis_id"], int(s["week"])))
         out.append({"id":r["gsis_id"],"name":r["full_name"],"pos":r["position"],"y":year,"w":int(s["week"]),
                     "team":s["team"],"opp":s["opponent"],"v":[0]*len(STATS)})
+    for g in out: g["sp"] = share.get((g["id"], g["w"]))   # share of his team's offensive plays
     return out, roster
 
 def implied(games):
@@ -95,11 +97,13 @@ class Model:
         self.pos_sum = defaultdict(lambda:[0.0]*len(STATS)); self.pos_n = defaultdict(int)
         self.allowed = defaultdict(lambda:[0.0]*len(STATS)) # (defence, group, year) -> totals
         self.dgames = defaultdict(set); self.lg = defaultdict(lambda:[0.0]*len(STATS)); self.lgames = defaultdict(set)
+        self.share = {}                                    # (player, year, week) -> snap share
         self.qb_games = []                                  # recent games by quarterbacks in a real role
     def add(self, games):
         for g in games:
             grp = GROUPS.get(g["pos"])
             self.hist[g["id"]].append((g["y"], g["w"], g["v"]))
+            if g.get("sp") is not None: self.share[g["id"],g["y"],g["w"]] = g["sp"]
             if not grp: continue
             if grp == "QB" and g["v"][I["att"]] >= QB_MIN_ATT: self.qb_games.append(g["v"])
             a, l, s = self.allowed[g["opp"],grp,g["y"]], self.lg[grp,g["y"]], self.pos_sum[grp]
@@ -117,6 +121,14 @@ class Model:
         """Games that say something about the next one. Quarterbacks are projected as the starter."""
         h = self.hist.get(pid, [])
         return [g for g in h if g[2][I["att"]] >= QB_MIN_ATT] if grp == "QB" else h
+    def role(self, pid, h):
+        """How far to lean on the last two games, when a runner or catcher's playing time has clearly changed."""
+        if len(h) < 5: return 0
+        sh = [self.share.get((pid,y,w)) for y,w,_ in h[-8:]]
+        if None in sh: return 0
+        old, new = statistics.median(sh[:-2]), sh[-2:]
+        if min(new) >= max(.3, 1.5*old): return self.p["role_up"]
+        return self.p["role_down"] if old >= .3 and max(new) <= .6*old else 0
     def project(self, pid, grp, y, w, opp, stat, pts=None):
         h = self.past(pid, grp)
         if not h: return None
@@ -133,9 +145,12 @@ class Model:
             ws = [p["gap"]**(y-gy) for gy,_,_ in h]
             base, k = sum(a*v[i] for a,(_,_,v) in zip(ws,h))/sum(ws), p["k"]
         m = (num_ + k*base)/(den + k)
-        if grp == "QB" and stat in QB_THROW:            # a few starts say little, so lean on a typical starter until there are more
-            have, q, recent = sum(p["gap"]**(y-gy) for gy,_,_ in h), p["qb_prior"], self.qb_games[-400:]
+        if grp == "QB" and stat != "td":            # a few starts say little, so lean on a typical starter until there are more
+            have, q, recent = sum(p["gap"]**(y-gy) for gy,_,_ in h), p["qb_prior" if stat in QB_THROW else "qb_prior_run"], self.qb_games[-400:]
             m = (m*have + q*sum(v[i] for v in recent)/len(recent))/(have + q)
+        if grp in ("RB","WR","TE") and stat != "td":
+            b = self.role(pid, h)
+            if b: m += b*((h[-1][2][i]+h[-2][2][i])/2 - m)
         m *= self.opp_factor(opp, grp, y, stat)
         if pts and stat in ("td","pass_td","pass_yds","rec_yds","kpts","xpm"):
             m *= (pts/22.5)**(p["env"]*(2 if stat in("td","pass_td","xpm") else .5))

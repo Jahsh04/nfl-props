@@ -139,6 +139,9 @@ def main():
                 if sp: pr[s] = {"v":round(v,2) if s in COUNT_TD else round(middle(sp,s),1),"c":sp}
                 if s in pr: pr[s]["o"] = round(model.opp_factor(n["opp"],grp,n["y"],s),3)
             if pr: rec["pr"] = pr
+            if pr and grp in ("RB","WR","TE"):
+                b = model.role(pid, model.hist[pid])
+                if b: rec["rc"] = 1 if b == model.p["role_up"] else -1     # playing time has clearly gone up or down
             if pr and grp == "QB" and qb.get((n["y"],n["w"],team)) == pid: rec["qb1"] = 1
         out.append(rec)
     out.sort(key=lambda p:p["n"])
