@@ -7,12 +7,12 @@ from model import *
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = sys.argv[sys.argv.index("--cache")+1] if "--cache" in sys.argv else None
 ET = ZoneInfo("America/New_York")
-COLS = {"QB":["cmp","att","pass_yds","pass_td","int","car","rush_yds","td"],
-        "RB":["car","rush_yds","rush_td","tgt","rec","rec_yds","rec_td","td"],
-        "WR":["tgt","rec","rec_yds","rec_td","car","rush_yds","td"],
-        "K":["fgm","fga","xpm","kpts"],"P":["punts","punt_yds","in20"],"DL":DEF,"LB":DEF,"DB":DEF}
+COLS = {"QB":["cmp","att","pass_yds","pass_td","int","car","rush_yds","td","fp"],
+        "RB":["car","rush_yds","rush_td","tgt","rec","rec_yds","rec_td","td","fp"],
+        "WR":["tgt","rec","rec_yds","rec_td","car","rush_yds","td","fp"],
+        "K":["fgm","fga","xpm","kpts","fp"],"P":["punts","punt_yds","in20"],"DL":DEF,"LB":DEF,"DB":DEF}
 COLS["TE"] = COLS["WR"]
-YARDS = {"pass_yds","rush_yds","rec_yds"}
+YARDS = {"pass_yds","rush_yds","rec_yds","fp"}       # spread out smoothly, not in whole steps
 NEIGH = 400
 
 def kickoff(g):

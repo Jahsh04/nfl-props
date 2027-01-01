@@ -7,16 +7,16 @@ OFF = ["pass_yds","pass_td","cmp","att","int","rush_yds","car","rush_td","rec","
 DEF = ["tkl","sack","dint","pd"]
 KICK = ["fgm","fga","xpm","kpts"]
 PUNT = ["punts","punt_yds","in20"]
-STATS = OFF + DEF + KICK + PUNT + ["td"]          # td = rushing + receiving + return TDs
+STATS = OFF + DEF + KICK + PUNT + ["td","fp"]     # td = rushing + receiving + return TDs, fp = fantasy points
 I = {s: i for i, s in enumerate(STATS)}
 GROUPS = {"QB":"QB","RB":"RB","FB":"RB","HB":"RB","WR":"WR","TE":"TE","K":"K","P":"P",
           **{p:"DL" for p in ("DE","DT","NT","DL","EDGE")},
           **{p:"LB" for p in ("LB","OLB","ILB","MLB")},
           **{p:"DB" for p in ("CB","S","SAF","FS","SS","DB")}}
-PROJECT = {"QB":["pass_yds","pass_td","cmp","att","int","rush_yds","car","td"],
-           "RB":["rush_yds","car","rec","rec_yds","tgt","td"],
-           "WR":["rec","rec_yds","tgt","td"], "TE":["rec","rec_yds","tgt","td"],
-           "K":["fgm","xpm","kpts"],
+PROJECT = {"QB":["pass_yds","pass_td","cmp","att","int","rush_yds","car","td","fp"],
+           "RB":["rush_yds","car","rec","rec_yds","tgt","td","fp"],
+           "WR":["rec","rec_yds","tgt","td","fp"], "TE":["rec","rec_yds","tgt","td","fp"],
+           "K":["fgm","xpm","kpts","fp"],
            "DL":["tkl","sack"], "LB":["tkl","sack"], "DB":["tkl","pd","dint"]}
 COUNT_TD = {"td","pass_td","int","sack","dint"}   # rare events
 
@@ -44,6 +44,14 @@ def num(x):
     try: return float(x)
     except (TypeError, ValueError): return 0.0
 
+def fantasy(g):
+    """Sleeper's own scoring, full point per catch: support.sleeper.com article 6262990."""
+    far = g("fg_made_40_49") + 2*(g("fg_made_50_59")+g("fg_made_60_"))          # 4 points from 40-49 yards, 5 from 50+
+    return round(.04*g("passing_yards") + 4*g("passing_tds") - g("passing_interceptions") + .1*(g("rushing_yards")+g("receiving_yards")) + g("receptions")
+        + 6*(g("rushing_tds")+g("receiving_tds")+g("special_teams_tds")+g("fumble_recovery_tds"))
+        + 2*(g("passing_2pt_conversions")+g("rushing_2pt_conversions")+g("receiving_2pt_conversions")) - 2*g("fumbles_lost_total")
+        + 3*g("fg_made") + far - g("fg_missed") - g("fg_blocked") + g("pat_made") - g("pat_missed") - g("pat_blocked"), 2)
+
 def line(r):
     g = lambda k: num(r.get(k))
     v = [g("passing_yards"),g("passing_tds"),g("completions"),g("attempts"),g("passing_interceptions"),
@@ -51,7 +59,7 @@ def line(r):
          g("def_tackles_solo")+g("def_tackles_with_assist")+g("def_tackle_assists"),g("def_sacks"),g("def_interceptions"),g("def_pass_defended"),
          g("fg_made"),g("fg_att"),g("pat_made"),3*g("fg_made")+g("pat_made"),
          g("pt_att"),g("pt_yards"),g("pt_inside_20"),
-         g("rushing_tds")+g("receiving_tds")+g("special_teams_tds")]
+         g("rushing_tds")+g("receiving_tds")+g("special_teams_tds"), fantasy(g)]
     return [int(x) if x == int(x) else x for x in v]
 
 def load_season(year, cache=None):
@@ -116,7 +124,7 @@ class Model:
         if not n or avg <= 0: return 1.0
         k = self.p["opp_k"]
         r = (self.allowed[opp,grp,y][I[stat]] + k*avg)/(n+k)/avg
-        return r**self.p["opp_w"]
+        return max(r, .05)**self.p["opp_w"]       # a negative yardage total would break the power
     def past(self, pid, grp):
         """Games that say something about the next one. Quarterbacks are projected as the starter."""
         h = self.hist.get(pid, [])
@@ -132,6 +140,10 @@ class Model:
     def project(self, pid, grp, y, w, opp, stat, pts=None):
         h = self.past(pid, grp)
         if not h: return None
+        if stat == "fp" and grp != "K":             # adding up the separate projections tested better than projecting the total
+            q = lambda s: self.project(pid, grp, y, w, opp, s, pts)
+            m = .1*(q("rush_yds")+q("rec_yds")) + q("rec") + 6*q("td")
+            return m + (.04*q("pass_yds")+4*q("pass_td")-q("int") if grp == "QB" else 0)
         i, p = I[stat], self.p
         num_, den, last = 0.0, 0.0, None
         for n, (gy, gw, v) in enumerate(reversed(h)):
@@ -152,6 +164,6 @@ class Model:
             b = self.role(pid, h)
             if b: m += b*((h[-1][2][i]+h[-2][2][i])/2 - m)
         m *= self.opp_factor(opp, grp, y, stat)
-        if pts and stat in ("td","pass_td","pass_yds","rec_yds","kpts","xpm"):
+        if pts and stat in ("td","pass_td","pass_yds","rec_yds","kpts","xpm","fp"):
             m *= (pts/22.5)**(p["env"]*(2 if stat in("td","pass_td","xpm") else .5))
         return max(m, 0.0)

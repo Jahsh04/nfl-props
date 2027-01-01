@@ -12,7 +12,7 @@ function bookOver(p, s) {                             // {line, p}: DraftKings a
 }
 function modelOver(pr, s, line) {                     // our own chance, leaving ties out because Sleeper removes them
   const over = chance(pr, s, line);
-  if (YARDS.has(s) || line % 1) return over;
+  if (SMOOTH.has(s) || line % 1) return over;
   const under = 1 - (line < 1 ? 1 : pr.c[line - 1] ?? 0.005);
   return over + under > 0 ? over / (over + under) : .5;
 }

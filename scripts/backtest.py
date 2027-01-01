@@ -6,8 +6,8 @@ cache = sys.argv[1]
 S = {y: load_season(y, cache)[0] for y in (2024, 2025, 2026)}
 G = fetch("schedules/games.csv", cache); pts = implied(G)
 qb = {(int(g["season"]),int(g["week"]),g[s+"_team"]): g[s+"_qb_id"] for g in G for s in ("home","away")}
-KEY = {"QB":["pass_yds","pass_td","cmp","rush_yds"],"RB":["rush_yds","car","rec","rec_yds","td"],
-       "WR":["rec","rec_yds","td"],"TE":["rec","rec_yds","td"],"K":["kpts"],"LB":["tkl"],"DB":["tkl"]}
+KEY = {"QB":["pass_yds","pass_td","cmp","rush_yds","fp"],"RB":["rush_yds","car","rec","rec_yds","td","fp"],
+       "WR":["rec","rec_yds","td","fp"],"TE":["rec","rec_yds","td","fp"],"K":["kpts","fp"],"LB":["tkl"],"DB":["tkl"]}
 def run(year, params=None, start=4):
     m = Model(params); m.add(sorted(S[year-1], key=lambda g:g["w"]))
     out = []
@@ -21,7 +21,7 @@ def run(year, params=None, start=4):
                     cur = [v[I[s]] for yy,_,v in m.hist.get(g["id"],[]) if yy==year]
                     if len(cur) < 3: continue
                     avg = sum(cur)/len(cur); l3 = sum(cur[-3:])/3
-                    if avg < {"pass_yds":120,"cmp":12,"rush_yds":8,"car":4,"rec":1.5,"rec_yds":15,"tkl":3}.get(s,.1): continue
+                    if avg < {"pass_yds":120,"cmp":12,"rush_yds":8,"car":4,"rec":1.5,"rec_yds":15,"tkl":3,"fp":5}.get(s,.1): continue
                     p = m.project(g["id"], grp, year, w, g["opp"], s, pts.get((year,w,g["team"])))
                     if p is None: continue
                     out.append((grp, s, g["v"][I[s]], p, avg, l3))

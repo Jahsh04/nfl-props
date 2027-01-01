@@ -1,9 +1,9 @@
 "use strict";
 const TEAMS = {ARI:["Arizona Cardinals","#97233f"],ATL:["Atlanta Falcons","#a71930"],BAL:["Baltimore Ravens","#241773"],BUF:["Buffalo Bills","#00338d"],CAR:["Carolina Panthers","#00699b"],CHI:["Chicago Bears","#0b162a"],CIN:["Cincinnati Bengals","#c33a0c"],CLE:["Cleveland Browns","#4a2a12"],DAL:["Dallas Cowboys","#003594"],DEN:["Denver Broncos","#c03c0a"],DET:["Detroit Lions","#0069a6"],GB:["Green Bay Packers","#203731"],HOU:["Houston Texans","#03202f"],IND:["Indianapolis Colts","#002c5f"],JAX:["Jacksonville Jaguars","#00606f"],KC:["Kansas City Chiefs","#c4122f"],LA:["Los Angeles Rams","#003594"],LAC:["Los Angeles Chargers","#0068a8"],LV:["Las Vegas Raiders","#1c1c1c"],MIA:["Miami Dolphins","#00727a"],MIN:["Minnesota Vikings","#4f2683"],NE:["New England Patriots","#002244"],NO:["New Orleans Saints","#6d5a30"],NYG:["New York Giants","#0b2265"],NYJ:["New York Jets","#125740"],PHI:["Philadelphia Eagles","#004c54"],PIT:["Pittsburgh Steelers","#26292b"],SEA:["Seattle Seahawks","#002244"],SF:["San Francisco 49ers","#aa0000"],TB:["Tampa Bay Buccaneers","#b00a0a"],TEN:["Tennessee Titans","#0c2340"],WAS:["Washington Commanders","#5a1414"]};
-const S = {pass_yds:["Pass yards","passing yards"],pass_td:["Pass TDs","passing touchdowns"],cmp:["Completions","completions"],att:["Pass attempts","pass attempts"],int:["Interceptions","interceptions thrown"],rush_yds:["Rush yards","rushing yards"],car:["Carries","carries"],rush_td:["Rush TDs","rushing touchdowns"],rec:["Receptions","receptions"],rec_yds:["Rec yards","receiving yards"],tgt:["Targets","targets"],rec_td:["Rec TDs","receiving touchdowns"],td:["Anytime TD","touchdowns"],tkl:["Tackles","tackles + assists"],sack:["Sacks","sacks"],dint:["Interceptions","interceptions"],pd:["Pass breakups","passes defended"],fgm:["Field goals","field goals made"],fga:["FG attempts","field goal attempts"],xpm:["Extra points","extra points made"],kpts:["Kicking points","kicking points"],punts:["Punts","punts"],punt_yds:["Punt yards","punt yards"],in20:["Inside 20","punts inside the 20"]};
-const PROPS = {QB:["pass_yds","pass_td","cmp","att","int","rush_yds","car","td"],RB:["rush_yds","car","rec","rec_yds","tgt","td"],WR:["rec_yds","rec","tgt","td"],TE:["rec_yds","rec","tgt","td"],K:["kpts","fgm","xpm"],DL:["tkl","sack"],LB:["tkl","sack"],DB:["tkl","pd","dint"],P:["punts","punt_yds","in20"]};
-const YARDS = new Set(["pass_yds","rush_yds","rec_yds"]), ONE = new Set(["td","pass_td","int","sack","dint"]);
-const LEAD = {"Rec yards":"rec_yds","Rush yards":"rush_yds","Pass yards":"pass_yds","Receptions":"rec","Touchdowns":"td","Tackles":"tkl","Sacks":"sack","Interceptions":"dint","Kicking":"kpts"};
+const S = {pass_yds:["Pass yards","passing yards"],pass_td:["Pass TDs","passing touchdowns"],cmp:["Completions","completions"],att:["Pass attempts","pass attempts"],int:["Interceptions","interceptions thrown"],rush_yds:["Rush yards","rushing yards"],car:["Carries","carries"],rush_td:["Rush TDs","rushing touchdowns"],rec:["Receptions","receptions"],rec_yds:["Rec yards","receiving yards"],tgt:["Targets","targets"],rec_td:["Rec TDs","receiving touchdowns"],td:["Anytime TD","touchdowns"],tkl:["Tackles","tackles + assists"],sack:["Sacks","sacks"],dint:["Interceptions","interceptions"],pd:["Pass breakups","passes defended"],fgm:["Field goals","field goals made"],fga:["FG attempts","field goal attempts"],xpm:["Extra points","extra points made"],kpts:["Kicking points","kicking points"],punts:["Punts","punts"],punt_yds:["Punt yards","punt yards"],in20:["Inside 20","punts inside the 20"],fp:["Fantasy points","fantasy points"]};
+const PROPS = {QB:["pass_yds","fp","pass_td","cmp","att","int","rush_yds","car","td"],RB:["rush_yds","fp","car","rec","rec_yds","tgt","td"],WR:["rec_yds","fp","rec","tgt","td"],TE:["rec_yds","fp","rec","tgt","td"],K:["kpts","fp","fgm","xpm"],DL:["tkl","sack"],LB:["tkl","sack"],DB:["tkl","pd","dint"],P:["punts","punt_yds","in20"]};
+const YARDS = new Set(["pass_yds","rush_yds","rec_yds"]), SMOOTH = new Set([...YARDS, "fp"]), ONE = new Set(["td","pass_td","int","sack","dint"]);
+const LEAD = {"Fantasy points":"fp","Rec yards":"rec_yds","Rush yards":"rush_yds","Pass yards":"pass_yds","Receptions":"rec","Touchdowns":"td","Tackles":"tkl","Sacks":"sack","Interceptions":"dint","Kicking":"kpts"};
 const BOOK = {dk:"DraftKings", fd:"FanDuel"};
 const $ = id => document.getElementById(id), view = $("view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -11,7 +11,7 @@ const abbr = t => t === "LA" ? "LAR" : t, tname = t => (TEAMS[t] || [t])[0], col
 const POP = {ARI:"#ff4766",ATL:"#ff3d4f",BAL:"#a78bff",BUF:"#3f8cff",CAR:"#22b5ff",CHI:"#ff6a1f",CIN:"#ff6a1f",CLE:"#ff6a26",DAL:"#5aa2ff",DEN:"#ff6a26",DET:"#2fa8ff",GB:"#ffc72e",HOU:"#ff3b55",IND:"#4f94ff",JAX:"#18c7d6",KC:"#ff3b52",LA:"#ffcf24",LAC:"#2fb4ff",LV:"#c9d1d6",MIA:"#14d3da",MIN:"#ffc72c",NE:"#ff4459",NO:"#e6c98a",NYG:"#5a8cff",NYJ:"#2fd07f",PHI:"#25d0b4",PIT:"#ffc42e",SEA:"#7ee32d",SF:"#ff4a4a",TB:"#ff4636",TEN:"#5db2ff",WAS:"#ffc02e"};
 const pop = t => POP[t] || "#4f94ff";
 const logo = (t, cls = "") => `<i class="lg ${cls}"${TEAMS[t] ? ` style="--l:url(logos/${t}${cls === "big" ? "-big" : ""}.png);--d:url(logos/${t}${cls === "big" ? "-big" : "-d"}.png)"` : ""}></i>`;
-const fmt = (v, s) => ONE.has(s) ? (Number.isInteger(v) ? v : v.toFixed(v < 1 ? 2 : 1)) : YARDS.has(s) ? Math.round(v) : (Number.isInteger(v) ? v : v.toFixed(1));
+const fmt = (v, s) => s === "fp" ? v.toFixed(1) : ONE.has(s) ? (Number.isInteger(v) ? v : v.toFixed(v < 1 ? 2 : 1)) : YARDS.has(s) ? Math.round(v) : (Number.isInteger(v) ? v : v.toFixed(1));
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem("nfl." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("nfl." + k, JSON.stringify(v)); } catch {} }};
 let D, L = {at: null, lines: {}}, byId = new Map(), loaded = 0, lead = "Rec yards", shown = 40, query = "";
 
@@ -30,7 +30,7 @@ const weekKey = p => { const n = D.next[p.t]; return n ? `${n.y}-${n.w}` : "off"
 const mine = (p, s) => { const m = store.get("mine", {})[p.id + s]; return m && m.k === weekKey(p) ? m.v : null; };
 function chance(pr, s, line) {                        // chance of finishing above the line
   const c = pr.c;
-  if (!YARDS.has(s)) return c[Math.floor(line)] ?? 0.005;
+  if (!SMOOTH.has(s)) return c[Math.floor(line)] ?? 0.005;
   if (line <= c[0]) return .97; if (line >= c[20]) return .03;
   const i = c.findIndex(x => x > line), a = c[i-1], b = c[i];
   return 1 - (i - 1 + (line - a) / (b - a || 1)) / 20;
@@ -125,14 +125,14 @@ function results() {
     list = D.players.filter(p => nameHit(p.n, query)).sort((a, b) => use(b) - use(a));
     if (!list.length) h = `<p class="empty">No player matches “${esc(query)}”.</p>`;
   } else {
-    const s = LEAD[lead], o = {sort: "total", fav: false, ...store.get("playf", {})}, fav = store.get("teams", []);
+    const s = LEAD[lead], isF = s === "fp", o = {sort: "total", fav: false, pos: "all", ...store.get("playf", {})}, fav = store.get("teams", []);
     const by = {total: p => sum(vals(p, s)), avg: p => avg(vals(p, s)), proj: p => starts(p) ? p.pr?.[s]?.v ?? 0 : 0}, val = by[o.sort] || by.total;
-    h = `<div class="chips">${Object.keys(LEAD).map(k => `<button data-lead="${k}" aria-pressed="${k === lead}">${k}</button>`).join("")}</div><div class="tools">${select("playf.sort", o.sort, [["total", "Season total"], ["avg", "Per game"], ["proj", "Next projection"], ["name", "Player name"]], "Sort")}${fav.length ? toggleBtn("playf.fav", o.fav, "My teams") : ""}</div>`;
+    h = `<div class="chips">${Object.keys(LEAD).map(k => `<button data-lead="${k}" aria-pressed="${k === lead}">${k}</button>`).join("")}</div><div class="tools">${select("playf.sort", o.sort, [["total", "Season total"], ["avg", "Per game"], ["proj", "Next projection"], ["name", "Player name"]], "Sort")}${isF ? select("playf.pos", o.pos, [["all", "All players"], ["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"], ["K", "K"]], "Position") : ""}${fav.length ? toggleBtn("playf.fav", o.fav, "My teams") : ""}</div>`;
     const most = Math.max(0, ...D.players.map(p => p.log.length)), only = o.fav && fav.length;
-    list = D.players.filter(p => col(p, s) > 0 && (!only || fav.includes(p.t)) && val(p) > 0 && (o.sort !== "avg" || p.log.length >= most / 3));   // one big game shouldn't top the per-game list
+    list = D.players.filter(p => col(p, s) > 0 && (!only || fav.includes(p.t)) && (!isF || o.pos === "all" || p.g === o.pos) && val(p) > 0 && (o.sort !== "avg" || p.log.length >= most / 3));   // one big game shouldn't top the per-game list
     list.sort(o.sort === "name" ? (x, y) => x.n.localeCompare(y.n) : (x, y) => val(y) - val(x));
     const each = p => fmt(avg(vals(p, s)), "rec");
-    right = p => o.sort === "proj" ? `${fmt(p.pr[s].v, s)}<small>projected</small>` : o.sort === "avg" ? `${each(p)}<small>a game</small>` : `${sum(vals(p, s))}<small>${each(p)} a game</small>`;
+    right = p => o.sort === "proj" ? `${fmt(p.pr[s].v, s)}<small>projected</small>` : o.sort === "avg" ? `${each(p)}<small>a game</small>` : `${isF ? fmt(sum(vals(p, s)), s) : sum(vals(p, s))}<small>${each(p)} a game${isF && fpRank().has(p.id) ? `<br>${p.g} ${fpRank().get(p.id)[0]}` : ""}</small>`;
     if (!list.length) h += `<p class="empty">No one to show here.</p>`;
   }
   if (list.length) h += `<div class="card">${list.slice(0, shown).map(p => row(p, undefined, right(p))).join("")}${list.length > shown ? `<button class="more" data-do="more">Show more</button>` : ""}</div>`;
@@ -174,10 +174,10 @@ function propBlock(p, s) {
   if (pr && ln != null && !ONE.has(s)) { const d = pr.v - ln, x = Math.abs(d); say = x < .05 ? "Projection matches the line." : `Projection is ${x.toFixed(1)} ${d > 0 ? "above" : "below"} the line, which leans ${d > 0 ? "More" : "Less"}.`; }
   const bk = bookOver(p, s), same = bk && bk.line === ln, raw = c && c !== "me" && !less ? implied(b[c][1]) : null, price = same ? (less ? 1 - bk.p : bk.p) : raw;
   let h = `<section class="field">${ln != null ? `<div class="seg" role="group" aria-label="Which side">${["more", "less"].map(x => `<button data-look="${x}" aria-pressed="${sd === x}">${SIDE[x]}</button>`).join("")}</div>` : ""}<div class="trio"><div><strong>${pr ? fmt(pr.v, s) : "–"}</strong>Projection</div><div class="ln"><strong>${ln ?? "–"}</strong>${c === "me" ? "Your line" : c ? BOOK[c] : s === "td" ? "To score" : "No line yet"}</div><div class="ring"><strong>${ch == null ? "–" : less && ch > .03 && ch < .97 ? 100 - Math.round(over * 100) + "%" : pct(ch)}</strong>Our chance of ${s === "td" && ln === .5 ? (less ? "no touchdown" : "a touchdown") : less ? "going under" : "going over"}</div></div>
-  ${price ? `<div class="vs2"><strong>${Math.round(price * 100)}%</strong><span><b>${same ? "The sportsbooks' chance" : `${BOOK[c]}${c === "dk" ? "'" : "'s"} chance`}</b>${YARDS.has(s) && Math.abs(price - .5) < .04 ? "They pick yardage lines close to a coin flip, so about 50% is normal." : ""}</span></div>` : ""}${say ? `<p class="say">${say}</p>` : ""}`;
+  ${price ? `<div class="vs2"><strong>${Math.round(price * 100)}%</strong><span><b>${same ? "The sportsbooks' chance" : `${BOOK[c]}${c === "dk" ? "'" : "'s"} chance`}</b>${YARDS.has(s) && Math.abs(price - .5) < .04 ? "They pick yardage lines close to a coin flip, so about 50% is normal." : ""}</span></div>` : ""}${say ? `<p class="say">${say}</p>` : ""}${s === "fp" && ln == null ? `<p class="say">DraftKings and FanDuel don't post this one. Type Sleeper's number below to see our chance.</p>` : ""}`;
   if (xs.length) {
     const all = record(v, ln, sd), five = record(v.slice(-5), ln, sd), ties = v.length - all[1];
-    h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${xs[i]}`).join(", ")}"><div class="bars">${xs.map((x, i) => `<div class="${ln != null && hit(x) ? "hit" : ""}" style="--i:${i};height:${H(x)}%"><span>${x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
+    h += `<div class="plot" role="img" aria-label="${esc(S[s][1])} by game: ${last.map((g, i) => `week ${g[0]} ${s === "fp" ? fmt(xs[i], s) : xs[i]}`).join(", ")}"><div class="bars">${xs.map((x, i) => `<div class="${ln != null && hit(x) ? "hit" : ""}" style="--i:${i};height:${H(x)}%"><span>${s === "fp" ? fmt(x, s) : x}</span></div>`).join("")}${pr ? `<div class="pj" style="height:${H(pr.v)}%"><span>${fmt(pr.v, s)}</span></div>` : ""}</div>${ln != null ? `<div class="fl" style="bottom:${H(ln)}%"></div>` : ""}</div><div class="xs">${last.map(g => `<span>${esc(abbr(g[1]))}<br>${g[0]}</span>`).join("")}${pr ? `<span>Next</span>` : ""}</div>
   ${ln != null ? `<p class="say">${less ? "Under" : "Over"} ${ln} in ${five[0]} of the last ${five[1]}, and ${all[0]} of ${all[1]} this season.${ties ? ` ${ties} tie${ties > 1 ? "s" : ""} left out.` : ""}</p>` : ""}${short ? `<p class="dim">Leaves out ${short} game${short > 1 ? "s" : ""} with fewer than ${QB_MIN} passes, like coming off the bench.</p>` : ""}`;
   } else h += `<p class="say">No games played this season.</p>`;
   h += `</section><div class="src">${["dk","fd"].filter(k => b[k]).map(k => `<button data-src="${k}" class="${c === k ? "on" : ""}">${BOOK[k]}<strong>${b[k][0]}</strong>${esc([b[k][1] && "Over " + signed(b[k][1]), b[k][2] && "under " + signed(b[k][2])].filter(Boolean).join(", "))}</button>`).join("")}<label class="wide ${c === "me" ? "on" : ""}">Sleeper's line<input id="mine" inputmode="decimal" enterkeyhint="done" placeholder="Type it in to compare" autocomplete="off" value="${m ?? ""}"></label></div>` + pickButton(p, s, ln, c, sd);
@@ -185,18 +185,34 @@ function propBlock(p, s) {
 }
 function why(p, s) {
   const v = form(p, s), pr = p.pr?.[s]; if (!v.length) return "";
-  const f = x => fmt(x, YARDS.has(s) ? "rec" : s), n = D.next[p.t];
-  const d = pr ? Math.round((pr.o - 1) * 100) : 0, rows = [["Season average", f(avg(v))], ["Last 3 games", f(avg(v.slice(-3)))], ["Season high", Math.max(...v)]];
+  const f = x => fmt(x, YARDS.has(s) ? "rec" : s), fp = s === "fp", n = D.next[p.t];
+  const d = pr ? Math.round((pr.o - 1) * 100) : 0, rows = [["Season average", f(avg(v))], ["Last 3 games", f(avg(v.slice(-3)))], ["Season high", fp ? f(Math.max(...v)) : Math.max(...v)]];
+  if (fp && fpRank().has(p.id)) { const [k, of] = fpRank().get(p.id); rows.unshift(["Season rank", `${p.g} ${k} of ${of}`]); }
   if (p.rc) rows.push(["Playing time, last 2 games", p.rc > 0 ? "Way up" : "Way down"]);
   if (pr && n) rows.push([`${abbr(n.opp)} defense effect`, d ? `${d > 0 ? "+" : "−"}${Math.abs(d)}%` : "None"]);
-  return `<h2>Behind the number</h2><dl class="card">${rows.map(r => `<div><dt>${esc(r[0])}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`;
+  return `<h2>Behind the number</h2><dl class="card">${rows.map(r => `<div><dt>${esc(r[0])}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>${fp ? points(p) : ""}`;
 }
+let ranks = null;
+function fpRank() {                                  // id -> [place, how many], by season total within a position
+  if (ranks?.of === D) return ranks.m;
+  const m = new Map(), by = {};
+  for (const p of D.players) if (col(p, "fp") > 0 && p.log.length) (by[p.g] ||= []).push([p.id, cents(sum(vals(p, "fp")))]);
+  for (const g in by) { const a = by[g].filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]); a.forEach(x => m.set(x[0], [a.findIndex(y => y[1] === x[1]) + 1, a.length])); }
+  ranks = {of: D, m}; return m;
+}
+function points(p) {                                  // where the points come from, per game
+  const k = s => avg(vals(p, s)), all = k("fp"), parts = p.g === "K" ? [["Extra points made", k("xpm")], ["Field goals, minus misses", all - k("xpm")]]
+    : [...(p.g === "QB" ? [["Passing yards", k("pass_yds") * .04]] : [["Catches", k("rec")]]), [p.g === "QB" ? "Rushing yards" : "Yards", (k("rush_yds") + k("rec_yds")) * .1], ["Touchdowns", k("pass_td") * 4 + k("td") * 6]];
+  if (p.g !== "K") parts.push([p.g === "QB" ? "Interceptions, fumbles, other" : "Fumbles, 2-pointers, other", all - sum(parts.map(x => x[1]))]);
+  return `<h2>Where the points come from</h2><dl class="card">${parts.map(([t, x]) => `<div><dt>${t}</dt><dd>${(Math.abs(x) < .05 ? 0 : x).toFixed(1).replace("-", "−")}</dd></div>`).join("")}<div><dt><b>Points per game</b></dt><dd>${all.toFixed(1)}</dd></div></dl><p class="dim">${p.g === "K" ? "Sleeper's scoring: a field goal is 3 points, 4 from 40 yards, 5 from 50. An extra point is 1. A miss takes 1 away." : "Sleeper's scoring: 1 point a catch, 1 for every 10 rushing or receiving yards, 1 for every 25 passing yards, 6 a touchdown, 4 a passing touchdown. An interception takes away 1 and a lost fumble 2."}</p>`;
+}
+const cents = x => Math.round(x * 100) / 100;
 function seasonBlock(p) {
   const c = D.cols[p.g] || [];
   if (!p.log.length) return `<h2>${D.season} season</h2><p class="empty">No games played yet this season.</p>`;
   if (!c.length) return `<h2>${D.season} season</h2><p class="empty">${p.log.length} games played. The league doesn't keep prop-type stats for this position.</p>`;
   const n = p.log.length, label = k => k === "td" ? "All TDs" : S[k][0];
-  return `<h2>${D.season} season, ${n} game${n > 1 ? "s" : ""}</h2><div class="card scroll"><table><thead><tr><th>Week</th>${c.map(k => `<th>${label(k)}</th>`).join("")}</tr></thead><tbody>${[...p.log].reverse().map(g => `<tr><th>${g[0]} ${g[2] ? "vs" : "at"} ${esc(abbr(g[1]))}</th>${g.slice(3).map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${c.map(k => `<td>${sum(vals(p, k))}</td>`).join("")}</tr><tr><th>Per game</th>${c.map(k => `<td>${avg(vals(p, k)).toFixed(1)}</td>`).join("")}</tr></tfoot></table></div>`;
+  return `<h2>${D.season} season, ${n} game${n > 1 ? "s" : ""}</h2><div class="card scroll"><table><thead><tr><th>Week</th>${c.map(k => `<th>${label(k)}</th>`).join("")}</tr></thead><tbody>${[...p.log].reverse().map(g => `<tr><th>${g[0]} ${g[2] ? "vs" : "at"} ${esc(abbr(g[1]))}</th>${g.slice(3).map((x, i) => `<td>${c[i] === "fp" ? fmt(x, "fp") : x}</td>`).join("")}</tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${c.map(k => `<td>${k === "fp" ? fmt(sum(vals(p, k)), k) : sum(vals(p, k))}</td>`).join("")}</tr><tr><th>Per game</th>${c.map(k => `<td>${avg(vals(p, k)).toFixed(1)}</td>`).join("")}</tr></tfoot></table></div>`;
 }
 
 let last = "", scrolls = {}, bounce = false, step = history.state?.step ?? 0;   // step: how many pages deep, so Back never leaves the app
