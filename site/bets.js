@@ -153,7 +153,8 @@ V.picks = () => {
     if (!list.length) h += `<p class="empty">Nothing here yet.</p>`;
   }
   if (rates.length) h += `<h2>How often your picks hit</h2><dl class="card">${rates.map(([n, r]) => `<div><dt>${esc(n)}</dt><dd>${rate(r)}</dd></div>`).join("")}</dl>`;
-  h += budgetBlock() + `<h2>Backup</h2><div class="card note">Your bets live only on this phone. Deleting the app from your Home Screen can erase them, so save a copy now and then.<div class="row">${every.length ? `<button class="btn go" data-do="backup">Save a copy</button>` : ""}<label class="btn plain">Load a copy<input type="file" id="restore" accept=".json,application/json"></label></div><p id="bk" role="status"></p></div>
+  const b0 = store.get("budget", null);
+  h += budgetBlock() + `<h2>Backup</h2><div class="card note">Your bets, teams and saved players live only on this phone. Deleting the app from your Home Screen can erase them, so save a copy first.<div class="row">${every.length || store.get("teams", []).length || store.get("saved", []).length || b0 != null ? `<button class="btn go" data-do="backup">Save a copy</button>` : ""}<label class="btn plain">Load a copy<input type="file" id="restore" accept=".json,application/json"></label></div><p id="bk" role="status"></p></div>
   <p class="dim">If betting stops being fun, call or text 1-800-GAMBLER. It's free and confidential.</p>`;
   if (news.size) saveEntries(every.map(e => news.has(e.id) ? {...e, seen: 1} : e));
   return h;
@@ -181,7 +182,7 @@ async function restore(file) {
   const join = (k, ok) => { if (Array.isArray(j[k])) store.set(k, [...new Set([...store.get(k, []), ...j[k].filter(ok)])]); };
   join("teams", t => typeof t === "string" && Object.hasOwn(TEAMS, t)); join("saved", i => typeof i === "string" && byId.has(i));
   if (store.get("budget", null) == null && n0(j.budget)) store.set("budget", j.budget);
-  gradeAll(); keep(() => {}); tell(`Added ${add.length} ${add.length === 1 ? "entry" : "entries"}.${bad ? ` ${bad} couldn't be read.` : add.length < j.entries.length ? " The rest were already here." : ""}`);
+  gradeAll(); keep(() => {}); tell(!j.entries.length ? "Your teams and players are back." : `Added ${add.length} ${add.length === 1 ? "entry" : "entries"}.${bad ? ` ${bad} couldn't be read.` : add.length < j.entries.length ? " The rest were already here." : ""}`);
 }
 
 const editEntry = (id, f) => keep(() => { const a = entries(), e = a.find(x => x.id === id); if (e) { f(e); saveEntries(a); } });

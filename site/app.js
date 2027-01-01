@@ -87,7 +87,7 @@ const standalone = () => navigator.standalone || matchMedia("(display-mode: stan
 const V = {
   games() {
     const fav = store.get("teams", []), isF = g => fav.includes(g.home) || fav.includes(g.away);
-    let h = `<h1>${D.slate.length ? ({REG:"Week " + D.slate[0].w, WC:"Wild card round", DIV:"Divisional round", CON:"Conference championships", SB:"Super Bowl"}[D.slate[0].type] || "Next games") : "Season over"}</h1><p class="dim">${esc(freshness())}</p>`;
+    let h = `<div class="bnr" aria-hidden="true"></div><h1>${D.slate.length ? ({REG:"Week " + D.slate[0].w, WC:"Wild card round", DIV:"Divisional round", CON:"Conference championships", SB:"Super Bowl"}[D.slate[0].type] || "Next games") : "Season over"}</h1><p class="dim">${esc(freshness())}</p>`;
     const ios = /iPhone|iPad/.test(navigator.userAgent), tip = ios && !standalone() && !store.get("tip", 0);
     if (tip) h += `<div class="card note"><b>Put this on your Home Screen</b>Tap Share, then Add to Home Screen. It opens full screen with its own icon. Do this before you pick teams, because the app keeps its own settings.<div class="row"><button class="btn plain" data-do="tip">Got it</button></div></div>`;
     if (!tip && !fav.length) h += `<div class="card note"><b>Which teams come first?</b>Pick your teams and their games go to the top. This phone remembers them.<div class="row"><a class="btn" href="#teams">Pick teams</a></div></div>`;

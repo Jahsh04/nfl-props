@@ -110,3 +110,5 @@ body{background:radial-gradient(120% 420px at 50% -80px,#1c3d8f 0,transparent 70
 input::placeholder{color:var(--dim);opacity:1}
 /* Solid strip behind the iPhone clock and battery once the page moves */
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:#070a12;opacity:0;transition:opacity .15s;z-index:6;pointer-events:none}body.moved::before{opacity:1}
+/* logo banner on the Games page; the clock bar stays clear of the crown */
+.bnr{height:calc(env(safe-area-inset-top) + 228px);margin:calc(-14px - env(safe-area-inset-top)) calc(50% - 50vw) -36px;background:#000 url(banner.jpg) 50% env(safe-area-inset-top)/min(106vw,520px) no-repeat;-webkit-mask:linear-gradient(#000 66%,transparent);mask:linear-gradient(#000 66%,transparent);pointer-events:none}.bnr+h1{position:relative;text-shadow:0 2px 12px #000c}
